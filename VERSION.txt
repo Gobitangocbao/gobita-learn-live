@@ -1,4 +1,4 @@
-version: v0.1.173
-source_commit: 5aa4249263c196f94aa003041f475a7b1802408a
-built: 2026-11-29 09:39 +0700
+version: v0.1.174
+source_commit: 72b1bd9df21d5caec0f5f5adf3e890ebcd1bd567
+built: 2026-11-29 18:34 +0700
 source: private repo Gobitangocbao/gobita-learn-ai-platform
