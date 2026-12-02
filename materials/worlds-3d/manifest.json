@@ -1,0 +1,175 @@
+{
+  "generator": "sync_tripo_glb.py (T-623 Studio IBL v3 + 8/8 Tripo H3.1 Detailed 4K)",
+  "styleDirection": "3D-A (Pop-Mart x Ghibli Sunlit Toy-Box Diorama · Studio IBL v3)",
+  "tripoMcpBridge": "~/.config/tripo-mcp/tripo-mcp-bridge.js (v2.3 Global, port 1455)",
+  "models": {
+    "relic-1-compass-tea.glb": {
+      "bytes": 1782832,
+      "tris": 47788,
+      "nodes": [
+        "base",
+        "rotor"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.15,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1986590,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    },
+    "relic-2-crystal-prism.glb": {
+      "bytes": 1699360,
+      "tris": 47787,
+      "nodes": [
+        "base",
+        "rotor"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.15,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1953191,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    },
+    "relic-3-maker-box.glb": {
+      "bytes": 1948896,
+      "tris": 47788,
+      "nodes": [
+        "base",
+        "rotor"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.14,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1940618,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    },
+    "relic-4-honey-hourglass.glb": {
+      "bytes": 1724344,
+      "tris": 47788,
+      "nodes": [
+        "base",
+        "bell"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.15,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1964646,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    },
+    "relic-5-roi-astrolabe.glb": {
+      "bytes": 1735988,
+      "tris": 47788,
+      "nodes": [
+        "base",
+        "rotor"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.15,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1990742,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    },
+    "relic-6-golden-lighthouse.glb": {
+      "bytes": 1798904,
+      "tris": 47787,
+      "nodes": [
+        "base",
+        "rotor"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.15,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1933229,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    },
+    "christmas-gift-chest.glb": {
+      "bytes": 1827324,
+      "tris": 52286,
+      "nodes": [
+        "base",
+        "star"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.14,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1932458,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    },
+    "tet-lixi-drum.glb": {
+      "bytes": 1733544,
+      "tris": 47788,
+      "nodes": [
+        "base",
+        "star"
+      ],
+      "textures": 3,
+      "defaultYaw": -1.57,
+      "defaultPitch": 0.15,
+      "source": "tripo-h3.1-detailed-4k-pbr",
+      "rawTris": 1989548,
+      "albedoPx": [
+        2048,
+        2048
+      ],
+      "normalPx": [
+        1024,
+        1024
+      ]
+    }
+  }
+}
