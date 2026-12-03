@@ -26,6 +26,63 @@
     'tet-lixi-drum.glb': { yaw: -1.57, pitch: 0.14 }
   };
 
+  // T-624 (Q185 = A): Spatial rear-hinge vertex articulation zones for single-mesh Tripo H3.1 sculpted chests
+  // Local coords (with defaultYaw = -1.57): +X = front lock, -X = rear brass hinges, +Y = up, +Z = screen-left (pine tree), -Z = screen-right (Scholar Bee)
+  function lookupLidZone(url) {
+    var u = String(url || '');
+    if (u.indexOf('christmas-gift-chest.glb') >= 0) {
+      return { active: true, zMin: -0.25, zMax: 0.165, hx: -0.17, hy: 0.095 };
+    }
+    if (u.indexOf('relic-3-maker-box.glb') >= 0) {
+      return { active: true, zMin: -0.21, zMax: 0.28, hx: -0.17, hy: 0.105 };
+    }
+    return { active: false, zMin: 0, zMax: 0, hx: 0, hy: 0 };
+  }
+
+  var _chestAudioCtx = null;
+  function playChestLatchSound(opening, url) {
+    try {
+      if (localStorage.getItem('gobita_festive_muted') === '1') return;
+      if (window.GobitaFestiveEngine && typeof window.GobitaFestiveEngine.playSfx === 'function') {
+        window.GobitaFestiveEngine.playSfx(opening ? (String(url || '').indexOf('christmas') >= 0 ? 'chest_open_xmas' : 'chest_open') : 'chest_close');
+        return;
+      }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!_chestAudioCtx) _chestAudioCtx = new AC();
+      if (_chestAudioCtx.state === 'suspended') _chestAudioCtx.resume().catch(function () {});
+      var t0 = _chestAudioCtx.currentTime;
+      // Brass lock click transient
+      var clickOsc = _chestAudioCtx.createOscillator();
+      var clickGain = _chestAudioCtx.createGain();
+      clickOsc.type = 'triangle';
+      clickOsc.frequency.setValueAtTime(opening ? 920 : 640, t0);
+      clickOsc.frequency.exponentialRampToValueAtTime(opening ? 1480 : 320, t0 + 0.045);
+      clickGain.gain.setValueAtTime(0.09, t0);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.055);
+      clickOsc.connect(clickGain);
+      clickGain.connect(_chestAudioCtx.destination);
+      clickOsc.start(t0);
+      clickOsc.stop(t0 + 0.06);
+      // Warm celesta chime notes
+      var notes = opening ? [523.25, 659.25, 783.99, 987.77, 1174.66] : [659.25, 523.25];
+      notes.forEach(function (freq, idx) {
+        var st = t0 + 0.04 + idx * 0.065;
+        var o = _chestAudioCtx.createOscillator();
+        var g = _chestAudioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.linearRampToValueAtTime(opening ? 0.065 : 0.04, st + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0008, st + (opening ? 0.48 : 0.22));
+        o.connect(g);
+        g.connect(_chestAudioCtx.destination);
+        o.start(st);
+        o.stop(st + (opening ? 0.50 : 0.24));
+      });
+    } catch (e) {}
+  }
+
   function lookupDefaults(url, gltf) {
     var ex = ((gltf && gltf.asset && gltf.asset.extras) || {});
     if (typeof ex.defaultYaw === 'number') {
@@ -124,7 +181,7 @@
     return glbCache[url];
   }
 
-  // uDrawMode: 0.0 = PBR 3D mesh, 1.0 = soft ground shadow, 2.0 = full-screen Studio Dark radial backdrop
+  // uDrawMode: 0.0 = PBR 3D mesh, 1.0 = soft ground shadow, 2.0 = full-screen Studio Dark radial backdrop, 3.0 = 3D golden star gems
   var VS = [
     'attribute vec3 aPos;',
     'attribute vec3 aNrm;',
@@ -133,12 +190,15 @@
     'uniform mat4 uProj;',
     'uniform mat4 uModel;',
     'uniform float uDrawMode;',
+    'uniform float uLidMode;',
+    'uniform float uLidAngle;',
+    'uniform vec4 uLidZone;', // [zMin, zMax, hingeX, hingeY]
     'varying vec3 vNrm;',
     'varying vec3 vPos;',
     'varying vec4 vCol;',
     'varying vec2 vUv;',
     'void main() {',
-    '  if (uDrawMode > 1.5) {',
+    '  if (uDrawMode > 1.5 && uDrawMode < 2.5) {',
     '    vUv = aUv;',
     '    vPos = aPos;',
     '    vNrm = vec3(0.0, 0.0, 1.0);',
@@ -146,9 +206,24 @@
     '    gl_Position = vec4(aPos.x, aPos.y, 0.999, 1.0);',
     '    return;',
     '  }',
-    '  vec4 wp = uModel * vec4(aPos, 1.0);',
+    '  vec3 lPos = aPos;',
+    '  vec3 lNrm = aNrm;',
+    '  if (uDrawMode < 0.5 && uLidMode > 0.5) {',
+    '    float wy = smoothstep(uLidZone.w - 0.016, uLidZone.w + 0.048, lPos.y);',
+    '    float wz = smoothstep(uLidZone.x - 0.022, uLidZone.x + 0.022, lPos.z) * (1.0 - smoothstep(uLidZone.y - 0.022, uLidZone.y + 0.022, lPos.z));',
+    '    float wLid = wy * wz;',
+    '    if (wLid > 0.001) {',
+    '      float ang = uLidAngle * wLid;',
+    '      float ca = cos(ang);',
+    '      float sa = sin(ang);',
+    '      vec2 d = lPos.xy - vec2(uLidZone.z, uLidZone.w);',
+    '      lPos.xy = vec2(uLidZone.z + d.x * ca - d.y * sa, uLidZone.w + d.x * sa + d.y * ca);',
+    '      lNrm.xy = vec2(lNrm.x * ca - lNrm.y * sa, lNrm.x * sa + lNrm.y * ca);',
+    '    }',
+    '  }',
+    '  vec4 wp = uModel * vec4(lPos, 1.0);',
     '  vPos = wp.xyz;',
-    '  vNrm = normalize(mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNrm);',
+    '  vNrm = normalize(mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * lNrm);',
     '  vCol = aCol;',
     '  vUv = aUv;',
     '  gl_Position = uProj * wp;',
@@ -224,6 +299,19 @@
         '}'
       ].join('\n') : '',
       'void main() {',
+      '  if (uDrawMode > 2.5) {',
+      '    vec3 N3 = normalize(vNrm);',
+      '    vec3 L3 = normalize(vec3(0.45, 0.82, 0.58));',
+      '    vec3 V3 = normalize(vec3(0.0, 0.24, 2.45) - vPos);',
+      '    vec3 H3 = normalize(L3 + V3);',
+      '    float diff3 = clamp(dot(N3, L3) * 0.5 + 0.5, 0.0, 1.0);',
+      '    float spec3 = pow(max(dot(N3, H3), 0.0), 22.0);',
+      '    vec3 goldDark = vec3(0.62, 0.33, 0.06);',
+      '    vec3 goldMid = vec3(0.99, 0.78, 0.22);',
+      '    vec3 goldCol = mix(goldDark, goldMid, diff3) + vec3(1.0, 0.98, 0.88) * spec3 * 0.85;',
+      '    gl_FragColor = vec4(clamp(goldCol, 0.0, 1.0), uBaseFactor.a);',
+      '    return;',
+      '  }',
       '  if (uDrawMode > 1.5) {',
       '    vec2 dc = (vUv - vec2(0.5, 0.56)) * vec2(1.15, 1.05);',
       '    float r = clamp(length(dc) * 1.32, 0.0, 1.0);',
@@ -378,6 +466,42 @@
     return { bPos: buf(pos), bNrm: buf(nrm), bCol: buf(col), bUv: buf(uv), count: 6 };
   }
 
+  function createStarGem(gl) {
+    // 8-face 3D elongated golden diamond-star octahedron (24 vertices = 8 triangles)
+    var V = [
+      [0,  1.25, 0], [0, -1.25, 0],
+      [0.72, 0,  0], [-0.72, 0, 0],
+      [0, 0,  0.72], [0, 0, -0.72]
+    ];
+    var faces = [
+      [0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2],
+      [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]
+    ];
+    var pos = new Float32Array(72), nrm = new Float32Array(72), col = new Float32Array(96), uv = new Float32Array(48);
+    for (var fi = 0; fi < 8; fi++) {
+      var a = V[faces[fi][0]], b = V[faces[fi][1]], c = V[faces[fi][2]];
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      var vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      var ln = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= ln; ny /= ln; nz /= ln;
+      var tri = [a, b, c];
+      for (var k = 0; k < 3; k++) {
+        var vi = fi * 3 + k;
+        pos[vi * 3] = tri[k][0]; pos[vi * 3 + 1] = tri[k][1]; pos[vi * 3 + 2] = tri[k][2];
+        nrm[vi * 3] = nx; nrm[vi * 3 + 1] = ny; nrm[vi * 3 + 2] = nz;
+        col[vi * 4] = 1; col[vi * 4 + 1] = 1; col[vi * 4 + 2] = 1; col[vi * 4 + 3] = 1;
+      }
+    }
+    function buf(arr) {
+      var bb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bb);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+      return bb;
+    }
+    return { bPos: buf(pos), bNrm: buf(nrm), bCol: buf(col), bUv: buf(uv), count: 24 };
+  }
+
   function stageModeValue(bg) {
     if (bg === 'studio') return 2.0;
     if (bg === 'night') return 1.0;
@@ -416,6 +540,7 @@
     var prog = compileProgram(gl, !!derivExt);
     var shadowQuad = createQuad(gl, false);
     var bgQuad = createQuad(gl, true);
+    var starGem = createStarGem(gl);
     var locs = {
       aPos: gl.getAttribLocation(prog, 'aPos'),
       aNrm: gl.getAttribLocation(prog, 'aNrm'),
@@ -433,12 +558,16 @@
       uStageMode: gl.getUniformLocation(prog, 'uStageMode'),
       uDrawMode: gl.getUniformLocation(prog, 'uDrawMode'),
       uOpenBoost: gl.getUniformLocation(prog, 'uOpenBoost'),
+      uLidMode: gl.getUniformLocation(prog, 'uLidMode'),
+      uLidAngle: gl.getUniformLocation(prog, 'uLidAngle'),
+      uLidZone: gl.getUniformLocation(prog, 'uLidZone'),
       uTex: gl.getUniformLocation(prog, 'uTex'),
       uNormTex: gl.getUniformLocation(prog, 'uNormTex'),
       uMrTex: gl.getUniformLocation(prog, 'uMrTex')
     };
 
     var initDef = lookupDefaults(opts.url, null);
+    var initLid = lookupLidZone(opts.url);
     var state = {
       canvas: canvas,
       disposed: false,
@@ -453,6 +582,8 @@
       lastY: 0,
       openProgress: opts.open ? 1 : 0,
       targetOpen: opts.open ? 1 : 0,
+      lidVel: 0,
+      lidZone: initLid,
       stageMode: stageModeValue(opts.stageBg),
       gpuMeshes: [],
       gltf: null,
@@ -533,6 +664,7 @@
       state.gltf = gltf;
       state.maxTexPx = 0;
       var defAngles = lookupDefaults(modelUrl, gltf);
+      state.lidZone = lookupLidZone(modelUrl);
       state.baseYaw = defAngles.yaw;
       state.yaw = defAngles.yaw;
       state.pitch = defAngles.pitch;
@@ -540,6 +672,7 @@
       state.velYaw = 0;
       state.t0 = performance.now();
       canvas.setAttribute('data-glb-yaw', state.baseYaw.toFixed(2));
+      canvas.setAttribute('data-glb-lid-capable', state.lidZone.active ? '1' : '0');
 
       var minB = [Infinity, Infinity, Infinity], maxB = [-Infinity, -Infinity, -Infinity];
       var gpuTextures = [];
@@ -788,6 +921,9 @@
 
       if (nd.mesh != null && state.gpuMeshes[nd.mesh]) {
         gl.uniformMatrix4fv(locs.uModel, false, worldMat);
+        if (locs.uLidMode) {
+          gl.uniform1f(locs.uLidMode, (state.lidZone.active && nd.mesh === 0) ? 1.0 : 0.0);
+        }
         state.gpuMeshes[nd.mesh].forEach(function (pr) {
           gl.bindBuffer(gl.ARRAY_BUFFER, pr.bPos);
           gl.enableVertexAttribArray(locs.aPos);
@@ -873,23 +1009,44 @@
           state.yaw = state.baseYaw + Math.sin(tSec * 0.65) * 0.24;
         }
       }
-      state.openProgress += (state.targetOpen - state.openProgress) * 0.12;
+      if (reduced) {
+        state.openProgress = state.targetOpen;
+        state.lidVel = 0;
+      } else {
+        // Spring-damped lid articulation for tactile snap-open / soft-close feel
+        var force = (state.targetOpen - state.openProgress) * 0.14;
+        state.lidVel = (state.lidVel + force) * 0.76;
+        state.openProgress += state.lidVel;
+        if (Math.abs(state.targetOpen - state.openProgress) < 0.0015 && Math.abs(state.lidVel) < 0.0015) {
+          state.openProgress = state.targetOpen;
+          state.lidVel = 0;
+        }
+      }
+      var clampedOpen = Math.max(-0.08, Math.min(1.18, state.openProgress));
+      // Closed = -0.18 rad (snug down), Open = +0.52 rad (+30 deg wide open backwards, 40 deg total arc!)
+      var curLidAngle = state.lidZone.active ? (-0.18 + clampedOpen * 0.70) : 0.0;
+      canvas.setAttribute('data-glb-lid-open', state.targetOpen > 0.5 ? '1' : '0');
+      canvas.setAttribute('data-glb-lid-angle', curLidAngle.toFixed(3));
+      canvas.setAttribute('data-glb-stars', (state.lidZone.active && clampedOpen > 0.15) ? '24' : '0');
 
       var proj = mat4Perspective(0.58, w / h, 0.1, 20.0);
       gl.uniformMatrix4fv(locs.uProj, false, proj);
       gl.uniform1f(locs.uStageMode, state.stageMode);
       gl.uniform1f(locs.uDrawMode, 0.0);
-      if (locs.uOpenBoost) gl.uniform1f(locs.uOpenBoost, state.openProgress);
+      if (locs.uOpenBoost) gl.uniform1f(locs.uOpenBoost, Math.max(0.0, clampedOpen));
+      if (locs.uLidAngle) gl.uniform1f(locs.uLidAngle, curLidAngle);
+      if (locs.uLidZone) gl.uniform4f(locs.uLidZone, state.lidZone.zMin, state.lidZone.zMax, state.lidZone.hx, state.lidZone.hy);
+      if (locs.uLidMode) gl.uniform1f(locs.uLidMode, 0.0);
 
       if (state.stageMode > 1.5) {
         drawStudioBackdrop();
       }
 
       var qYaw = quatFromAxisAngle(0, 1, 0, state.yaw);
-      var qPitch = quatFromAxisAngle(1, 0, 0, state.pitch + state.openProgress * 0.05);
+      var qPitch = quatFromAxisAngle(1, 0, 0, state.pitch + Math.max(0.0, clampedOpen) * 0.06);
       var rotQ = quatMul(qPitch, qYaw);
       var s = state.autoScale;
-      var viewRoot = mat4TRS([0, 0.045 - state.openProgress * 0.015, -2.44 + state.openProgress * 0.24], rotQ, [s, s, s]);
+      var viewRoot = mat4TRS([0, 0.045 - Math.max(0.0, clampedOpen) * 0.025, -2.44 + Math.max(0.0, clampedOpen) * 0.22], rotQ, [s, s, s]);
       var centerM = mat4TRS(state.centerOffset, [0, 0, 0, 1], [1, 1, 1]);
       var rootMat = mat4Mul(viewRoot, centerM);
 
@@ -898,6 +1055,40 @@
       var sc = state.gltf.scenes[state.gltf.scene || 0] || state.gltf.scenes[0];
       if (sc && sc.nodes) {
         sc.nodes.forEach(function (ni) { drawNode(ni, rootMat, tSec); });
+      }
+      if (locs.uLidMode) gl.uniform1f(locs.uLidMode, 0.0);
+
+      // T-624 (Q185 = A): 24 Erupting 3D Golden Star Gems rising & spiralling from the open chest cavity!
+      if (state.lidZone.active && clampedOpen > 0.06) {
+        var openAmt = Math.min(1.0, Math.max(0.0, clampedOpen));
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.uniform1f(locs.uDrawMode, 3.0);
+        bindQuadAttribs(starGem);
+        var czMid = (state.lidZone.zMin + state.lidZone.zMax) * 0.5;
+        for (var si = 0; si < 24; si++) {
+          var cyc = reduced ? ((si + 0.5) / 24.0) : (((tSec * (0.34 + (si % 5) * 0.055)) + si * 0.173) % 1.0);
+          var rise = cyc * openAmt;
+          var swirl = (reduced ? 0.5 : tSec * 1.5) + si * 1.31;
+          var rad = (0.032 + 0.145 * rise) * (0.55 + 0.45 * ((si % 3) / 2.0));
+          var lx = 0.015 + Math.cos(swirl) * rad;
+          var lz = czMid + Math.sin(swirl) * rad;
+          var ly = state.lidZone.hy + 0.02 + rise * 0.36;
+          var fade = Math.sin(Math.min(1.0, cyc) * Math.PI) * openAmt;
+          var gemScale = (0.0085 + (si % 4) * 0.0032) * (0.45 + 0.55 * openAmt);
+          var gemRot = quatMul(
+            quatFromAxisAngle(0, 1, 0, swirl * 1.4),
+            quatFromAxisAngle(1, 0, 1, (reduced ? 0.3 : tSec * 2.2) + si)
+          );
+          var gemLocal = mat4TRS([lx, ly, lz], gemRot, [gemScale, gemScale * 1.32, gemScale]);
+          gl.uniformMatrix4fv(locs.uModel, false, mat4Mul(rootMat, gemLocal));
+          gl.uniform4f(locs.uBaseFactor, 1.0, 0.92, 0.55, Math.min(0.96, 0.25 + 0.85 * fade));
+          gl.drawArrays(gl.TRIANGLES, 0, starGem.count);
+        }
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.uniform1f(locs.uDrawMode, 0.0);
       }
     }
 
@@ -927,7 +1118,12 @@
       _currentUrl: opts.url || '',
       _isDisposed: function () { return state.disposed; },
       setOpen: function (openBool) {
-        state.targetOpen = openBool ? 1 : 0;
+        var nextTarget = openBool ? 1 : 0;
+        if (nextTarget !== state.targetOpen) {
+          state.targetOpen = nextTarget;
+          playChestLatchSound(!!openBool, api._currentUrl);
+          if (!reduced && state.disposed === false) drawFrame(performance.now());
+        }
         if (reduced) { state.openProgress = state.targetOpen; drawFrame(performance.now()); }
       },
       setStageBg: function (mode) {
