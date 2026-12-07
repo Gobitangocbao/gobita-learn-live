@@ -93,17 +93,31 @@
     if (!pc || pc.iceGatheringState === 'complete') return Promise.resolve();
     return new Promise(function (resolve) {
       var done = false;
+      var minTimer = null;
+      var maxTimer = null;
+      var hasCand = function () {
+        try { return !!(pc.localDescription && String(pc.localDescription.sdp || '').indexOf('a=candidate:') >= 0); } catch (_) { return false; }
+      };
       var finish = function () {
         if (done) return;
         done = true;
+        clearTimeout(minTimer);
+        clearTimeout(maxTimer);
         try { pc.removeEventListener('icegatheringstatechange', onChg); } catch (_) {}
+        try { pc.removeEventListener('icecandidate', onCand); } catch (_) {}
         resolve();
       };
       var onChg = function () {
         if (pc.iceGatheringState === 'complete') finish();
       };
+      var onCand = function (ev) {
+        if (!ev || !ev.candidate) { finish(); return; }
+        if (!minTimer) minTimer = setTimeout(finish, timeoutMs || 420);
+      };
       try { pc.addEventListener('icegatheringstatechange', onChg); } catch (_) {}
-      setTimeout(finish, timeoutMs || 420);
+      try { pc.addEventListener('icecandidate', onCand); } catch (_) {}
+      if (hasCand()) minTimer = setTimeout(finish, timeoutMs || 420);
+      maxTimer = setTimeout(finish, Math.max(timeoutMs || 420, 2200));
     });
   }
 
@@ -179,6 +193,7 @@
         lastRecMixedSources: 0,
         recUploadingR2: false,
         recCloudUrl: '',
+        r2Configured: null,
         recoverCandidate: null,
         consentDismissedAt: 0,
         speakerMuted: false,
@@ -312,6 +327,10 @@
       return;
     }
     try {
+      var sfuTest = await callWorker(app, 'GET', '/health');
+      if (sfuTest && sfuTest.data && typeof sfuTest.data.r2Configured === 'boolean') {
+        st.r2Configured = sfuTest.data.r2Configured;
+      }
       var iceRes = await callWorker(app, 'POST', '/ice', {});
       if (iceRes && iceRes.status === 429 && iceRes.data && iceRes.data.error === 'monthly_cap_reached') {
         st.overCapFallback = true;
@@ -324,7 +343,6 @@
       }
       if (iceRes && iceRes.ok && Array.isArray(iceRes.data.iceServers) && iceRes.data.iceServers.length) {
         st.iceServers = iceRes.data.iceServers;
-        var sfuTest = await callWorker(app, 'GET', '/health');
         st.transport = (sfuTest && sfuTest.data && sfuTest.data.sfuConfigured) ? 'sfu' : 'p2p';
         startUsageHeartbeat(app);
         return;
@@ -2190,7 +2208,7 @@
     triggerLocalBlobDownload(st.lastRecUrl, st.lastRecFileName);
     refreshUi(app);
 
-    if (workerUrlOf(app) && finalBlob.size > 0) {
+    if (workerUrlOf(app) && st.r2Configured === true && finalBlob.size > 0) {
       uploadRecordingToR2(app).catch(function () {});
     }
   }
@@ -3069,13 +3087,13 @@
             download: st.lastRecFileName,
             style: Object.assign(btnStyle('#3A2C22', '#F2CE73', '5px 11px', '11px', 'none'), { textDecoration: 'none' })
           }, app.ico('download', 12), h('span', null, en ? 'Download video' : 'Tải bản ghi về máy')),
-          !st.recCloudUrl ? h('button', {
+          !st.recCloudUrl ? (st.r2Configured === false ? null : h('button', {
             type: 'button',
             'data-rt': 'rtc-rec-upload-r2',
             disabled: !!st.recUploadingR2,
             onClick: function () { uploadRecordingToR2(app); },
             style: btnStyle('#F97300', '#fff', '5px 11px', '11px', 'none')
-          }, app.ico('upload', 12), h('span', null, st.recUploadingR2 ? (en ? 'Uploading R2…' : 'Đang tải lên R2…') : (en ? 'Save to Cloud R2' : 'Lưu lên đám mây R2'))) : h('a', {
+          }, app.ico('upload', 12), h('span', null, st.recUploadingR2 ? (en ? 'Uploading R2…' : 'Đang tải lên R2…') : (en ? 'Save to Cloud R2' : 'Lưu lên đám mây R2')))) : h('a', {
             'data-rt': 'rtc-rec-cloud-link',
             href: st.recCloudUrl,
             target: '_blank',
