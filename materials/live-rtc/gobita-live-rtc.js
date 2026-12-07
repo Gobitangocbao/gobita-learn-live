@@ -10,10 +10,14 @@
   if (typeof window === 'undefined' || window.GobitaLiveRTC) return;
 
   var STUN_FALLBACK = [{ urls: 'stun:stun.cloudflare.com:3478' }];
-  var SIMULCAST_ENCODINGS = [
-    { rid: 'f', maxBitrate: 1600000 },
+  // T-637 (Q211 = A): Screen Share NEVER offers 270p (scaleResolutionDownBy: 4) — single full-1080p layer + maintain-resolution so text stays razor-sharp!
+  var SCREEN_ENCODINGS = [
+    { maxBitrate: 3000000, maxFramerate: 15, scaleResolutionDownBy: 1 }
+  ];
+  var CAM_SIMULCAST_ENCODINGS = [
+    { rid: 'q', scaleResolutionDownBy: 4, maxBitrate: 180000 },
     { rid: 'h', scaleResolutionDownBy: 2, maxBitrate: 550000 },
-    { rid: 'q', scaleResolutionDownBy: 4, maxBitrate: 180000 }
+    { rid: 'f', scaleResolutionDownBy: 1, maxBitrate: 1200000 }
   ];
   var _fM = "'Montserrat',Arial,sans-serif";
   var _bD = '1px solid #D9CDBC';
@@ -21,6 +25,23 @@
   var _bG = '1px solid #C9A24E';
 
   function nowMs() { return Date.now(); }
+
+  async function lockScreenSenderSharp1080p(sender) {
+    if (!sender || typeof sender.getParameters !== 'function' || typeof sender.setParameters !== 'function') return;
+    try {
+      var p = sender.getParameters() || {};
+      p.degradationPreference = 'maintain-resolution';
+      var curEnc = Array.isArray(p.encodings) && p.encodings.length ? p.encodings[0] : {};
+      var nextEnc = Object.assign({}, curEnc, {
+        active: true,
+        maxBitrate: 3000000,
+        maxFramerate: 15,
+        scaleResolutionDownBy: 1
+      });
+      p.encodings = [nextEnc];
+      await sender.setParameters(p);
+    } catch (_) {}
+  }
 
   function canCaptureDisplayScreen() {
     return !!(typeof window.__gbTestCreateDisplayStream === 'function'
@@ -150,6 +171,12 @@
         lastScreenApproveAt: 0,
         screenBannerOpen: false,
         laserModeOn: false,
+        hostPreviewExpanded: false,
+        stuPointerModeOn: false,
+        lastStuPtrPushAt: 0,
+        stuPtrSeq: 0,
+        recResultModalOpen: false,
+        pipWindow: null,
         laserCanvasEl: null,
         hostLaserCanvasEl: null,
         laserAnimTimer: null,
@@ -196,6 +223,9 @@
         r2Configured: null,
         recoverCandidate: null,
         consentDismissedAt: 0,
+        toolsModalOpen: false,
+        recStartBannerDismissed: false,
+        autoRecOnStart: (function () { try { return localStorage.getItem('gobita_rtc_auto_rec') === '1'; } catch (_) { return false; } })(),
         speakerMuted: false,
         autoplayBlocked: false,
         hostPreviewOpen: false,
@@ -760,7 +790,11 @@
         if (!p) return;
         var targetStage = (presUid && u === presUid) ? (idleStg || stgTrack) : stgTrack;
         if (p.stageSender && targetStage) {
-          try { p.stageSender.replaceTrack(targetStage).catch(function () {}); } catch (_) {}
+          try {
+            p.stageSender.replaceTrack(targetStage).then(function () {
+              lockScreenSenderSharp1080p(p.stageSender);
+            }).catch(function () {});
+          } catch (_) {}
         }
         if (p.camSender && camTrack) {
           try { p.camSender.replaceTrack(camTrack).catch(function () {}); } catch (_) {}
@@ -781,7 +815,11 @@
         try { trs[0].sender.replaceTrack(aTrack).catch(function () {}); } catch (_) {}
       }
       if (trs[1] && trs[1].sender && sTrack) {
-        try { trs[1].sender.replaceTrack(sTrack).catch(function () {}); } catch (_) {}
+        try {
+          trs[1].sender.replaceTrack(sTrack).then(function () {
+            if (st.myScreenOn) lockScreenSenderSharp1080p(trs[1].sender);
+          }).catch(function () {});
+        } catch (_) {}
       }
       if (trs[2] && trs[2].sender && cTrack) {
         try { trs[2].sender.replaceTrack(cTrack).catch(function () {}); } catch (_) {}
@@ -852,8 +890,9 @@
       if (((st.mode === 'host' && rtc.stageOn) || (st.mode === 'learner' && st.myScreenOn)) && st.screenTrack && !st.sfuPublished.screen) {
         var tS = st.sfuPc.addTransceiver(st.screenTrack, {
           direction: 'sendonly',
-          sendEncodings: SIMULCAST_ENCODINGS
+          sendEncodings: SCREEN_ENCODINGS
         });
+        lockScreenSenderSharp1080p(tS.sender);
         toPub.push({ key: 'screen', tr: tS, name: st.myUid + '_screen' });
       } else if (st.mode === 'learner' && !st.myScreenOn && st.sfuPublished.screen) {
         await callWorker(app, 'PUT', '/sfu/sessions/' + st.sfuSessionId + '/tracks/close', {
@@ -862,7 +901,7 @@
         delete st.sfuPublished.screen;
       }
       if (st.myCamOn && st.camOutTrack && !st.sfuPublished.cam) {
-        var tC = st.sfuPc.addTransceiver(st.camOutTrack, { direction: 'sendonly' });
+        var tC = st.sfuPc.addTransceiver(st.camOutTrack, { direction: 'sendonly', sendEncodings: CAM_SIMULCAST_ENCODINGS });
         toPub.push({ key: 'cam', tr: tC, name: st.myUid + '_cam' });
       }
 
@@ -878,7 +917,10 @@
         });
         if (pRes && pRes.ok && pRes.data.sessionDescription) {
           await st.sfuPc.setRemoteDescription(new RTCSessionDescription(pRes.data.sessionDescription));
-          toPub.forEach(function (it) { st.sfuPublished[it.key] = { mid: String(it.tr.mid), name: it.name }; });
+          toPub.forEach(function (it) {
+            st.sfuPublished[it.key] = { mid: String(it.tr.mid), name: it.name };
+            if (it.key === 'screen' && it.tr && it.tr.sender) lockScreenSenderSharp1080p(it.tr.sender);
+          });
         }
       }
 
@@ -929,7 +971,11 @@
       });
       if (reqRem.length) {
         var rRes = await callWorker(app, 'POST', '/sfu/sessions/' + st.sfuSessionId + '/tracks/new', {
-          tracks: reqRem.map(function (r) { return { location: 'remote', sessionId: r.sessionId, trackName: r.trackName }; })
+          tracks: reqRem.map(function (r) {
+            return r.role === 'screen'
+              ? { location: 'remote', sessionId: r.sessionId, trackName: r.trackName, simulcast: { preferredRid: 'f' } }
+              : { location: 'remote', sessionId: r.sessionId, trackName: r.trackName };
+          })
         });
         if (rRes && rRes.ok) {
           var retTracks = Array.isArray(rRes.data.tracks) ? rRes.data.tracks : [];
@@ -977,8 +1023,9 @@
         var tAudio = pc.addTransceiver(outAudioTrack || 'audio', { direction: 'sendrecv' });
         var tStage = pc.addTransceiver(activeHostStageVideoTrack(app) || 'video', {
           direction: 'sendrecv',
-          sendEncodings: [{ maxBitrate: 1600000 }]
+          sendEncodings: SCREEN_ENCODINGS
         });
+        lockScreenSenderSharp1080p(tStage.sender);
         var tCam = pc.addTransceiver(activeHostCamVideoTrack(app) || 'video', { direction: 'sendrecv' });
 
         entry = {
@@ -1066,6 +1113,7 @@
           entry.answeredRev = entry.rev;
           try {
             await entry.pc.setRemoteDescription(new RTCSessionDescription(stuSig.sdp));
+            await lockScreenSenderSharp1080p(entry.stageSender);
             rebuildHostAudioRouting(app);
           } catch (_) {
             entry.answeredRev = 0;
@@ -1318,6 +1366,7 @@
         var sTr = (st.myScreenOn && st.screenTrack) ? st.screenTrack : (st.idleScreen && st.idleScreen.track);
         if (sTr && trs[1].sender) {
           await trs[1].sender.replaceTrack(sTr).catch(function () {});
+          if (st.myScreenOn) await lockScreenSenderSharp1080p(trs[1].sender);
         }
       }
       if (trs[2]) {
@@ -1427,9 +1476,13 @@
       });
       rebuildHostAudioRouting(app);
       await ensureHostPeersConnected(app);
-      setNotice(app, withScreen
-        ? (en ? 'Live Screen + In-Room Voice started (< 0.25s). Google Meet auto-popup is paused to prevent echo.' : 'Đã bật Sân khấu màn hình + Âm thanh trực tiếp trong phòng (< 0,25s). Đã tạm ngắt tự mở Meet để chống vang hú.')
-        : (en ? 'In-Room Voice & Mic Control is ON. Learners can speak right inside this room.' : 'Đã bật Âm thanh & Điều khiển Mic ngay trong phòng học.'), 'info');
+      if (st.autoRecOnStart && !st.recActive) {
+        await hostStartRecording(app);
+      } else {
+        setNotice(app, withScreen
+          ? (en ? 'Live Screen 1080p + In-Room Voice started (< 0.25s).' : 'Đã bật phát màn hình 1080p sắc nét + Âm thanh trực tiếp trong phòng (< 0,25s).')
+          : (en ? 'In-Room Voice & Mic Control is ON.' : 'Đã bật Âm thanh & Điều khiển Mic ngay trong phòng học.'), 'info');
+      }
     } catch (err) {
       var code = String((err && err.message) || '');
       if (code === 'mobile_no_display_media') {
@@ -1657,10 +1710,120 @@
     }, 55);
   }
 
+  function collectActiveLearnerPointers(app) {
+    var arObj = (app && app.state && app.state.rtArenaData) || {};
+    var now = nowMs();
+    var out = [];
+    Object.keys(arObj).forEach(function (uid) {
+      var ar = arObj[uid];
+      var p = ar && ar.rtcPtr;
+      if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+      var age = now - Number(p.at || 0);
+      if (age >= -5000 && age <= 3500) {
+        out.push({
+          uid: uid,
+          x: Math.max(0, Math.min(1, p.x)),
+          y: Math.max(0, Math.min(1, p.y)),
+          name: String(p.name || 'Học viên').slice(0, 32),
+          age: Math.max(0, age)
+        });
+      }
+    });
+    return out;
+  }
+
+  async function emitLearnerPointer(app, x, y) {
+    var st = getSt(app);
+    var r = app && app.state && app.state.rt;
+    var rtc = currentRtcMeta(app);
+    if (!r || r.mode !== 'learner' || !rtc || !rtc.allowStuPointer || app.rtEnded()) return;
+    if (!st.myUid && app._rtAuth && app._rtAuth.uid) st.myUid = app._rtAuth.uid;
+    if (!st.myUid) {
+      try {
+        var tok = await app.rtToken();
+        st.myUid = (tok && tok.uid) || '';
+      } catch (_) {}
+    }
+    if (!st.myUid) return;
+    var nx = Math.max(0, Math.min(1, Math.round(Number(x || 0) * 10000) / 10000));
+    var ny = Math.max(0, Math.min(1, Math.round(Number(y || 0) * 10000) / 10000));
+    var pt = {
+      x: nx,
+      y: ny,
+      name: String((app.state && app.state.name) || 'Học viên').slice(0, 32),
+      seq: ++st.stuPtrSeq,
+      at: nowMs()
+    };
+    app.setState(function (prev) {
+      var prevAr = (prev && prev.rtArenaData) || {};
+      var mine = Object.assign({}, prevAr[st.myUid] || {}, { rtcPtr: pt });
+      var nextAr = Object.assign({}, prevAr);
+      nextAr[st.myUid] = mine;
+      return { rtArenaData: nextAr };
+    });
+    startLaserLoop(app);
+    drawLaserFrame(app);
+    await app.rtReq('PATCH', 'rooms/' + r.code + '/arena/' + st.myUid, { rtcPtr: pt }).catch(function () {});
+  }
+
+  async function openFloatingPipWindow(app) {
+    var st = getSt(app);
+    var en = app.state.lang === 'en';
+    try {
+      if (typeof window !== 'undefined' && window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function') {
+        if (st.pipWindow && !st.pipWindow.closed) {
+          try { st.pipWindow.focus(); } catch (_) {}
+          return;
+        }
+        var pw = await window.documentPictureInPicture.requestWindow({ width: 420, height: 310 });
+        st.pipWindow = pw;
+        var doc = pw.document;
+        doc.body.style.margin = '0';
+        doc.body.style.background = '#3A2C22';
+        doc.body.style.color = '#F7F2EB';
+        doc.body.style.fontFamily = _fM;
+        doc.body.style.display = 'flex';
+        doc.body.style.flexDirection = 'column';
+        doc.body.style.height = '100vh';
+        var bar = doc.createElement('div');
+        bar.style.cssText = 'display:flex;gap:6px;padding:8px 10px;background:#52382B;align-items:center;justify-content:space-between;flex-wrap:wrap;';
+        var bMic = doc.createElement('button');
+        bMic.textContent = en ? 'Toggle Teacher Mic' : 'Bật/Tắt Mic GV';
+        bMic.style.cssText = 'background:#F2CE73;color:#3A2C22;border:none;border-radius:999px;padding:5px 11px;font-weight:800;font-size:11px;cursor:pointer;';
+        bMic.onclick = function () { hostToggleMic(app); };
+        var bMuteAll = doc.createElement('button');
+        bMuteAll.textContent = en ? 'Mute All' : 'Tắt mic cả lớp';
+        bMuteAll.style.cssText = 'background:#FCE8E6;color:#D72638;border:1px solid #D72638;border-radius:999px;padding:5px 11px;font-weight:800;font-size:11px;cursor:pointer;';
+        bMuteAll.onclick = function () { hostMuteAll(app); };
+        bar.appendChild(bMic);
+        bar.appendChild(bMuteAll);
+        var vid = doc.createElement('video');
+        vid.autoplay = true;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.style.cssText = 'width:100%;flex:1;min-height:0;object-fit:contain;background:#3A2C22;';
+        vid.srcObject = (st.hostPreviewEl && st.hostPreviewEl.srcObject) || st.screenStream || st.camOutStream || null;
+        vid.play().catch(function () {});
+        doc.body.appendChild(bar);
+        doc.body.appendChild(vid);
+        return;
+      }
+      if (st.hostPreviewEl && typeof st.hostPreviewEl.requestPictureInPicture === 'function') {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else await st.hostPreviewEl.requestPictureInPicture();
+        return;
+      }
+    } catch (_) {}
+    setNotice(app, en
+      ? 'Floating PiP window requires desktop Chrome/Edge with an active video preview.'
+      : 'Cửa sổ nổi cần trình duyệt Chrome / Edge trên máy tính khi đang mở khung màn chiếu.', 'info');
+  }
+
   function drawLaserFrame(app) {
     var st = getSt(app);
     var rtc = currentRtcMeta(app);
     var lz = rtc && rtc.laser;
+    var stuPtrs = collectActiveLearnerPointers(app);
     var canvases = [st.laserCanvasEl, st.hostLaserCanvasEl].filter(Boolean);
     var clearAll = function () {
       canvases.forEach(function (cv) {
@@ -1668,58 +1831,94 @@
         if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
       });
     };
-    if (!lz || typeof lz.x !== 'number' || typeof lz.y !== 'number') {
+    var lzAge = (lz && typeof lz.x === 'number' && typeof lz.y === 'number') ? (nowMs() - Number(lz.at || 0)) : 999999;
+    var hasHostLaser = lzAge >= -5000 && lzAge <= 2800;
+    if (!hasHostLaser && !stuPtrs.length) {
       clearAll();
       clearInterval(st.laserAnimTimer);
       st.laserAnimTimer = null;
       return;
     }
-    var age = nowMs() - Number(lz.at || 0);
-    if (age > 2800 || age < -5000) {
-      clearAll();
-      clearInterval(st.laserAnimTimer);
-      st.laserAnimTimer = null;
-      return;
-    }
-    var alpha = Math.max(0, 1 - (age / 2800));
+    var alpha = hasHostLaser ? Math.max(0, 1 - (Math.max(0, lzAge) / 2800)) : 0;
     canvases.forEach(function (cv) {
       var ctx = cv.getContext && cv.getContext('2d');
       if (!ctx) return;
       var w = cv.width || 640;
       var h = cv.height || 360;
       ctx.clearRect(0, 0, w, h);
-      var px = lz.x * w;
-      var py = lz.y * h;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      // Soft AI-Orange halo
-      ctx.beginPath();
-      ctx.arc(px, py, 20, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(249, 115, 0, 0.26)';
-      ctx.fill();
-      if (lz.kind !== 'dot') {
-        var pulseR = 20 + ((Math.max(0, age) % 700) / 700) * 14;
+
+      if (hasHostLaser) {
+        var px = lz.x * w;
+        var py = lz.y * h;
+        ctx.save();
+        ctx.globalAlpha = alpha;
         ctx.beginPath();
-        ctx.arc(px, py, pulseR, 0, Math.PI * 2);
-        ctx.strokeStyle = '#D72638';
+        ctx.arc(px, py, 20, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(249, 115, 0, 0.26)';
+        ctx.fill();
+        if (lz.kind !== 'dot') {
+          var pulseR = 20 + ((Math.max(0, lzAge) % 700) / 700) * 14;
+          ctx.beginPath();
+          ctx.arc(px, py, pulseR, 0, Math.PI * 2);
+          ctx.strokeStyle = '#D72638';
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(px, py, 14, 0, Math.PI * 2);
+          ctx.strokeStyle = '#FAD45C';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#D72638';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      stuPtrs.forEach(function (sp) {
+        var sx = sp.x * w;
+        var sy = sp.y * h;
+        var sAlpha = Math.max(0, 1 - (sp.age / 3500));
+        var sPulse = 18 + ((sp.age % 750) / 750) * 14;
+        ctx.save();
+        ctx.globalAlpha = sAlpha;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 21, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(20, 184, 166, 0.34)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx, sy, sPulse, 0, Math.PI * 2);
+        ctx.strokeStyle = '#14B8A6';
         ctx.lineWidth = 3.5;
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(px, py, 14, 0, Math.PI * 2);
-        ctx.strokeStyle = '#FAD45C';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-      }
-      // Energy-Red core dot
-      ctx.beginPath();
-      ctx.arc(px, py, 7.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#D72638';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(px, py, 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.restore();
+        ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+        ctx.fillStyle = '#14B8A6';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#F2CE73';
+        ctx.fill();
+        // Learner Name Tag Pill
+        ctx.font = 'bold 12px Montserrat, Arial, sans-serif';
+        var tagTxt = sp.name;
+        var tw = Math.min(200, Math.max(48, ctx.measureText(tagTxt).width + 16));
+        var bx = Math.min(w - tw - 6, Math.max(6, sx + 12));
+        var by = sy > 36 ? (sy - 28) : (sy + 14);
+        ctx.fillStyle = '#3A2C22';
+        ctx.fillRect(bx, by, tw, 22);
+        ctx.strokeStyle = '#14B8A6';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, tw, 22);
+        ctx.fillStyle = '#F2CE73';
+        ctx.fillText(tagTxt, bx + 8, by + 15);
+        ctx.restore();
+      });
     });
   }
 
@@ -1798,6 +1997,7 @@
       st.lastRecBytes = blob.size;
       st.recCloudUrl = '';
       st.recoverCandidate = null;
+      st.recResultModalOpen = true;
       await clearOpfsMeta();
       triggerLocalBlobDownload(st.lastRecUrl, st.lastRecFileName);
       refreshUi(app);
@@ -2077,7 +2277,11 @@
 
     var picked = pickRecorderMime();
     var ts = nowMs();
-    var fName = 'gobita_live_' + (st.code || 'room') + '_' + ts + '.' + picked.ext;
+    var dNow = new Date(ts);
+    var p2 = function (n) { return String(n).padStart(2, '0'); };
+    var rawCohort = String(((app.state && app.state.rtMetaData) || {}).cohortName || st.code || 'Lop').normalize ? String(((app.state && app.state.rtMetaData) || {}).cohortName || st.code || 'Lop').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D') : String(st.code || 'Lop');
+    var cleanSlug = rawCohort.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || (st.code || 'Live');
+    var fName = 'Gobita_' + cleanSlug + '_' + dNow.getFullYear() + '-' + p2(dNow.getMonth() + 1) + '-' + p2(dNow.getDate()) + '_' + p2(dNow.getHours()) + '-' + p2(dNow.getMinutes()) + '-' + p2(dNow.getSeconds()) + '.' + picked.ext;
     st.recMime = picked.mime || (picked.ext === 'mp4' ? 'video/mp4' : 'video/webm');
     st.recExt = picked.ext;
     st.opfsFileName = fName;
@@ -2121,6 +2325,7 @@
     st.recActive = true;
     st.recStartedAt = ts;
     st.recElapsedSec = 0;
+    st.recStartBannerDismissed = false;
     drawCompositeRecFrame(app);
     startUnthrottledRecClock(app);
 
@@ -2154,6 +2359,13 @@
     }, 1000);
 
     await patchHostRtcMeta(app, { recActive: true, recStartedAt: ts });
+    try {
+      if (app && typeof app.ssFlashMsg === 'function') {
+        app.ssFlashMsg(en
+          ? 'Class recording started! Capturing shared screen & class audio (.MP4)'
+          : 'Đã bắt đầu ghi lại buổi học! Đang thu màn hình chiếu & tiếng cả lớp (.MP4)');
+      }
+    } catch (_) {}
     refreshUi(app);
   }
 
@@ -2205,6 +2417,7 @@
 
     await clearOpfsMeta();
     await patchHostRtcMeta(app, { recActive: false });
+    st.recResultModalOpen = true;
     triggerLocalBlobDownload(st.lastRecUrl, st.lastRecFileName);
     refreshUi(app);
 
@@ -2568,6 +2781,14 @@
     st.handScreen = false;
     st.screenBannerOpen = false;
     st.laserModeOn = false;
+    st.hostPreviewExpanded = false;
+    st.stuPointerModeOn = false;
+    st.toolsModalOpen = false;
+    st.recResultModalOpen = false;
+    if (st.pipWindow && !st.pipWindow.closed) {
+      try { st.pipWindow.close(); } catch (_) {}
+    }
+    st.pipWindow = null;
     st.hiccupDetected = false;
     st.recActive = false;
     st.hostSessionBooted = false;
@@ -2582,9 +2803,13 @@
     var st = getSt(app);
     st.mode = app.state.rt.mode;
     var rtc = currentRtcMeta(app);
-    if (rtc && rtc.laser && nowMs() - Number(rtc.laser.at || 0) < 2800) {
+    var activeStuPtrs = collectActiveLearnerPointers(app);
+    if ((rtc && rtc.laser && nowMs() - Number(rtc.laser.at || 0) < 2800) || activeStuPtrs.length > 0) {
       startLaserLoop(app);
       drawLaserFrame(app);
+    }
+    if (st.mode !== 'host' && (!rtc || !rtc.allowStuPointer) && st.stuPointerModeOn) {
+      st.stuPointerModeOn = false;
     }
     if (st.mode === 'host') {
       if (!st.hostSessionBooted && !st.busy && !st._cleanedStaleHostMeta && rtc && (rtc.voiceOn || rtc.stageOn || rtc.recActive)) {
@@ -2639,29 +2864,38 @@
 
   function renderLaserCanvas(app, h, isHostInteractive) {
     var st = getSt(app);
+    var rtc = currentRtcMeta(app) || {};
+    var isLearnerInteractive = !isHostInteractive && st.mode === 'learner' && !!rtc.allowStuPointer && !!st.stuPointerModeOn;
+    var canInteract = (isHostInteractive && st.laserModeOn) || isLearnerInteractive;
     var onPtr = function (ev, kind) {
-      if (!isHostInteractive || !st.laserModeOn || !ev || !ev.currentTarget) return;
+      if (!canInteract || !ev || !ev.currentTarget) return;
       var rect = ev.currentTarget.getBoundingClientRect();
       if (!rect || !rect.width || !rect.height) return;
       var x = (ev.clientX - rect.left) / rect.width;
       var y = (ev.clientY - rect.top) / rect.height;
-      if (kind === 'dot' && nowMs() - (st.lastLaserPushAt || 0) < 110) return;
-      st.lastLaserPushAt = nowMs();
-      emitLaserPoint(app, x, y, kind);
+      if (isHostInteractive) {
+        if (kind === 'dot' && nowMs() - (st.lastLaserPushAt || 0) < 110) return;
+        st.lastLaserPushAt = nowMs();
+        emitLaserPoint(app, x, y, kind);
+      } else if (isLearnerInteractive) {
+        if (kind === 'dot' && nowMs() - (st.lastStuPtrPushAt || 0) < 85) return;
+        st.lastStuPtrPushAt = nowMs();
+        emitLearnerPointer(app, x, y);
+      }
     };
     return h('canvas', {
       'data-rt': 'rtc-laser-canvas',
       width: 640,
       height: 360,
-      onClick: isHostInteractive ? function (e) { onPtr(e, 'ring'); } : undefined,
-      onMouseMove: isHostInteractive ? function (e) { if (e.buttons === 1) onPtr(e, 'ring'); } : undefined,
+      onClick: canInteract ? function (e) { onPtr(e, 'ring'); } : undefined,
+      onMouseMove: canInteract ? function (e) { if (e.buttons === 1) onPtr(e, 'dot'); } : undefined,
       style: {
         position: 'absolute',
         inset: 0,
         width: '100%',
         height: '100%',
-        pointerEvents: (isHostInteractive && st.laserModeOn) ? 'auto' : 'none',
-        cursor: (isHostInteractive && st.laserModeOn) ? 'crosshair' : 'default',
+        pointerEvents: canInteract ? 'auto' : 'none',
+        cursor: canInteract ? 'crosshair' : 'default',
         zIndex: 3
       },
       ref: function (el) {
@@ -2694,7 +2928,236 @@
       }
     },
       h('span', { style: { width: '7px', height: '7px', borderRadius: '99px', background: '#fff', display: 'inline-block' } }),
-      h('span', null, (en ? 'RECORDING · ' : 'ĐANG GHI HÌNH · ') + formatMmSs(sec))
+      h('span', null, (en ? 'RECORDING CLASS · ' : 'ĐANG GHI BUỔI HỌC · ') + formatMmSs(sec))
+    );
+  }
+
+  function toggleAutoRecOnStart(app) {
+    var st = getSt(app);
+    st.autoRecOnStart = !st.autoRecOnStart;
+    try { localStorage.setItem('gobita_rtc_auto_rec', st.autoRecOnStart ? '1' : '0'); } catch (_) {}
+    refreshUi(app);
+  }
+
+  function renderHostToolsModal(app, h, en, rtc, active) {
+    var st = getSt(app);
+    if (!st.toolsModalOpen) return null;
+    var s = app.state || {};
+    var meta = s.rtMetaData || {};
+    var vmode = rtc.voiceMode || 'open';
+    var meetVal = s.rtMeetDraft !== undefined ? s.rtMeetDraft : String(meta.meet || '');
+    var ytId = /^[\w-]{11}$/.test(String(meta.yt || '')) ? String(meta.yt) : '';
+    var ytVal = s.rtYtDraft !== undefined ? s.rtYtDraft : (ytId ? 'https://youtu.be/' + ytId : '');
+
+    var switchRow = function (attr, onVal, titleVi, titleEn, descVi, descEn, onToggle) {
+      return h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+          background: '#fff',
+          border: onVal ? '1.5px solid #F97300' : _bE,
+          borderRadius: '12px',
+          padding: '9px 12px'
+        }
+      },
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: 1 } },
+          h('span', { style: { fontSize: '12px', fontWeight: 800, color: '#3A2C22' } }, en ? titleEn : titleVi),
+          h('span', { style: { fontSize: '10.5px', fontWeight: 600, color: '#6F6152', lineHeight: 1.35 } }, en ? descEn : descVi)
+        ),
+        h('button', {
+          type: 'button',
+          'data-rt': attr,
+          'data-on': onVal ? '1' : '0',
+          onClick: onToggle,
+          style: btnStyle(onVal ? '#F97300' : '#EDE4D8', onVal ? '#fff' : '#3A2C22', '6px 13px', '11px', 'none', { flexShrink: 0 })
+        }, onVal ? (en ? 'ON ✓' : 'ĐANG BẬT ✓') : (en ? 'OFF' : 'ĐANG TẮT'))
+      );
+    };
+
+    return h('div', {
+      'data-rt': 'rtc-tools-modal',
+      onClick: function () { st.toolsModalOpen = false; refreshUi(app); },
+      style: {
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9980,
+        background: 'rgba(35, 26, 20, 0.56)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+        boxSizing: 'border-box'
+      }
+    },
+      h('div', {
+        onClick: function (e) { e.stopPropagation(); },
+        style: {
+          background: '#F7F2EB',
+          border: _bG,
+          borderRadius: '18px',
+          padding: '16px 18px',
+          width: '100%',
+          maxWidth: '560px',
+          maxHeight: '88vh',
+          overflowY: 'auto',
+          boxShadow: '0 16px 44px rgba(35,26,20,.32)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          boxSizing: 'border-box'
+        }
+      },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
+            h('span', { style: { fontSize: '14px', fontWeight: 800, color: '#3A2C22' } },
+              en ? 'Stage Tools, Learner Permissions & Backup' : 'Công cụ phụ, Quyền Học viên & Dự phòng'),
+            h('span', { style: { fontSize: '11px', fontWeight: 600, color: '#6F6152' } },
+              en ? 'Secondary features stay tucked here so the main teaching desk stays clean.' : 'Các tính năng phụ cất gọn tại đây để mặt bàn dạy học luôn thoáng sạch.')
+          ),
+          h('button', {
+            type: 'button',
+            'data-rt': 'rtc-tools-close',
+            onClick: function () { st.toolsModalOpen = false; refreshUi(app); },
+            style: btnStyle('#fff', '#3A2C22', '5px 11px', '12px', _bD)
+          }, '✕')
+        ),
+
+        // Section 1: Teacher Secondary Tools
+        h('div', { style: { background: '#EDE4D8', borderRadius: '14px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+          h('span', { style: { fontSize: '10.5px', fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', color: '#6B5044' } },
+            en ? '1 · Teacher Stage & Camera Tools' : '1 · Công cụ trình chiếu phụ của Giáo viên'),
+          h('div', { style: { display: 'flex', gap: '7px', flexWrap: 'wrap', alignItems: 'center' } },
+            !active ? h('button', {
+              type: 'button',
+              'data-rt': 'rtc-start-voice',
+              disabled: !!st.busy,
+              onClick: function () { st.toolsModalOpen = false; hostStartStage(app, false); },
+              style: btnStyle('#3A2C22', '#F2CE73', '7px 13px', '11.5px', 'none')
+            }, app.ico('mic', 13), h('span', null, en ? 'Start Audio & Mic Only (no screen)' : 'Chỉ bật Âm thanh & Mic (không chiếu màn hình)')) : null,
+            active && !rtc.stageOn ? h('button', {
+              type: 'button',
+              'data-rt': 'rtc-add-screen',
+              onClick: function () { st.toolsModalOpen = false; hostStartStage(app, true); },
+              style: btnStyle('#FBF4E6', '#3A2C22', '7px 12px', '11.5px', _bG)
+            }, app.ico('monitor', 14), h('span', null, en ? '+ Share Teacher Screen' : '+ Bật chiếu màn hình GV')) : null,
+            active && rtc.stageOn ? h('button', {
+              type: 'button',
+              'data-rt': 'rtc-change-screen',
+              onClick: function () { st.toolsModalOpen = false; acquireDisplayScreen(app).catch(function () {}); },
+              style: btnStyle('#FCFAF6', '#3A2C22', '7px 12px', '11.5px', _bD)
+            }, app.ico('monitor', 14), h('span', null, en ? 'Switch shared window/screen' : 'Đổi cửa sổ / màn chiếu')) : null,
+            active ? h('button', {
+              type: 'button',
+              'data-rt': 'rtc-cam-toggle',
+              onClick: function () { toggleLocalCamera(app); },
+              style: btnStyle(st.myCamOn ? '#3A2C22' : '#FCFAF6', st.myCamOn ? '#F2CE73' : '#3A2C22', '7px 12px', '11.5px', _bD)
+            }, app.ico('camera', 14), h('span', null, st.myCamOn ? (en ? 'Corner Cam: ON' : 'Cam góc nhỏ: Đang bật') : (en ? 'Turn on Corner Cam' : 'Bật Cam góc nhỏ'))) : null,
+            active && st.myCamOn ? h('button', {
+              type: 'button',
+              'data-rt': 'rtc-blur-toggle',
+              onClick: function () { toggleCamBlur(app); },
+              style: btnStyle(st.myBlurOn ? '#FBF4E6' : '#FCFAF6', '#3A2C22', '6px 11px', '11px', st.myBlurOn ? _bG : _bD)
+            }, h('span', null, st.myBlurOn ? (en ? '✓ Background blur ON' : '✓ Đang làm mờ nền') : (en ? 'Blur background' : 'Làm mờ nền'))) : null,
+            active && rtc.stageOn ? h('button', {
+              type: 'button',
+              'data-rt': 'rtc-laser-toggle',
+              'data-laser-on': st.laserModeOn ? '1' : '0',
+              onClick: function () { hostToggleLaser(app); },
+              style: btnStyle(st.laserModeOn ? '#D72638' : '#FCFAF6', st.laserModeOn ? '#fff' : '#3A2C22', '7px 12px', '11.5px', st.laserModeOn ? 'none' : _bD)
+            }, app.ico('target', 13), h('span', null, st.laserModeOn ? (en ? 'Laser Pointer: ON' : 'Bút chỉ Laser: Đang bật') : (en ? 'Laser Pointer' : 'Bật Bút chỉ Laser'))) : null,
+            active && (rtc.stageOn || st.myCamOn) ? h('button', {
+              type: 'button',
+              'data-rt': 'rtc-preview-toggle',
+              onClick: function () { st.hostPreviewOpen = !st.hostPreviewOpen; refreshUi(app); },
+              style: btnStyle('#FCFAF6', '#3A2C22', '6px 11px', '11px', _bD)
+            }, h('span', null, st.hostPreviewOpen ? (en ? 'Hide Laser stage preview' : 'Ẩn khung xem màn chiếu') : (en ? 'Show Laser stage preview' : 'Hiện khung xem màn chiếu'))) : null
+          ),
+          switchRow(
+            'rtc-auto-rec-toggle',
+            !!st.autoRecOnStart,
+            'Tự động ghi lại buổi học mỗi khi bấm Phát màn hình',
+            'Auto-record class whenever screen sharing starts',
+            'Khỏi lo quên bấm Ghi lại buổi học — dừng phát sẽ tự tải tệp .MP4 về máy.',
+            'Never forget to hit Record — stopping automatically saves the .MP4 file.',
+            function () { toggleAutoRecOnStart(app); }
+          )
+        ),
+
+        // Section 2: Learner Secondary Button Visibility & Mic Lock
+        h('div', { style: { background: '#EDE4D8', borderRadius: '14px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+          h('span', { style: { fontSize: '10.5px', fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', color: '#6B5044' } },
+            en ? '2 · Learner Controls (Hidden on learner screen until turned ON)' : '2 · Bật/Ẩn nút phụ trên màn Học viên (Mặc định TẮT chống ấn nhầm)'),
+          switchRow(
+            'rtc-perm-screen',
+            !!rtc.allowStuScreen,
+            'Hiện nút "Xin chiếu màn sửa bài" cho Học viên',
+            'Show "Share screen for review" button to Learners',
+            'Tắt = ẩn sạch nút chiếu màn trên máy học viên; Bật = học viên được bấm xin chiếu bài.',
+            'OFF = hidden on learner screen; ON = learners see the button to request screen sharing.',
+            function () { patchHostRtcMeta(app, { allowStuScreen: !rtc.allowStuScreen }); }
+          ),
+          switchRow(
+            'rtc-perm-pointer',
+            !!rtc.allowStuPointer,
+            'Hiện nút "Chỉ điểm hỏi GV" trên màn chiếu cho Học viên',
+            'Allow Learners to point/circle questions on the shared screen',
+            'Học viên chấm vào dòng chưa hiểu sẽ hiện vòng sáng kèm tên thật của bạn đó.',
+            'Learners can tap the shared screen to highlight a spot with their real name tag.',
+            function () { patchHostRtcMeta(app, { allowStuPointer: !rtc.allowStuPointer }); }
+          ),
+          switchRow(
+            'rtc-perm-hand',
+            vmode === 'hand',
+            'Khóa Mic cả lớp (Học viên phải Giơ tay xin nói)',
+            'Lock all Learner Mics (Learners must Raise Hand to speak)',
+            'Tắt = học viên tự bật/tắt Mic khi cần hỏi; Bật = khóa cứng Mic tới khi GV bấm Mời nói.',
+            'OFF = learners can unmute freely; ON = mics stay locked until Teacher invites.',
+            function () { hostSetVoiceMode(app, vmode === 'hand' ? 'open' : 'hand'); }
+          )
+        ),
+
+        // Section 3: Backup Google Meet / YouTube Failover
+        h('div', { style: { background: '#FBF4E6', border: _bG, borderRadius: '14px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+          h('span', { style: { fontSize: '10.5px', fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', color: '#8F3D18' } },
+            en ? '3 · Backup Failover (Google Meet / YouTube Live)' : '3 · Dự phòng khi đường truyền chính gặp sự cố'),
+          h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
+            h('input', {
+              'data-rt': 'rtc-modal-meetlink',
+              value: meetVal,
+              onChange: function (e) { app.setState({ rtMeetDraft: e.target.value }); },
+              placeholder: 'https://meet.google.com/abc-defg-hij',
+              style: { flex: 1, minWidth: '180px', background: '#fff', border: _bE, borderRadius: '999px', padding: '7px 13px', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '11.5px', fontWeight: 700, color: '#3A2C22', outline: 'none' }
+            }),
+            h('button', {
+              type: 'button',
+              onClick: function () { app.rtMeetSave(); },
+              style: btnStyle('#FCFAF6', '#3A2C22', '6px 13px', '11px', _bD)
+            }, en ? 'Save Meet' : 'Lưu Meet')
+          ),
+          h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
+            h('input', {
+              'data-rt': 'rtc-modal-ytlink',
+              value: ytVal,
+              onChange: function (e) { app.setState({ rtYtDraft: e.target.value }); },
+              placeholder: 'https://youtube.com/live/…',
+              style: { flex: 1, minWidth: '180px', background: '#fff', border: _bE, borderRadius: '999px', padding: '7px 13px', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '11.5px', fontWeight: 700, color: '#3A2C22', outline: 'none' }
+            }),
+            h('button', {
+              type: 'button',
+              onClick: function () { app.rtYtSave(); },
+              style: btnStyle('#FCFAF6', '#3A2C22', '6px 13px', '11px', _bD)
+            }, en ? 'Save YouTube' : 'Lưu YouTube')
+          ),
+          active ? h('button', {
+            type: 'button',
+            'data-rt': 'rtc-switch-backup',
+            onClick: function () { st.toolsModalOpen = false; hostStopAllRtc(app, true); },
+            style: btnStyle('#3A2C22', '#F2CE73', '8px 14px', '11.5px', 'none')
+          }, app.ico('link', 13), h('span', null, en ? 'Switch Class to Backup (Google Meet / YouTube) Now' : 'Chuyển cả lớp sang Dự phòng (Google Meet / YouTube)')) : null
+        )
+      )
     );
   }
 
@@ -2741,6 +3204,129 @@
     );
   }
 
+  function formatRecSize(bytes) {
+    var b = Math.max(0, Number(bytes) || 0);
+    if (b >= 1048576) return (b / 1048576).toFixed(2).replace('.', ',') + ' MB';
+    return Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+
+  function renderPostRecResultModal(app, h, en) {
+    var st = getSt(app);
+    if (!st.recResultModalOpen || !st.lastRecUrl) return null;
+    var isUnder20Mb = (st.lastRecBytes || 0) <= 20 * 1024 * 1024;
+    return h('div', {
+      'data-rt': 'rtc-rec-result-modal',
+      onClick: function () { st.recResultModalOpen = false; refreshUi(app); },
+      style: {
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9985,
+        background: 'rgba(35, 26, 20, 0.62)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+        boxSizing: 'border-box'
+      }
+    },
+      h('div', {
+        onClick: function (e) { e.stopPropagation(); },
+        style: {
+          background: '#F7F2EB',
+          border: '1.5px solid #F97300',
+          borderRadius: '18px',
+          padding: '18px 20px',
+          width: '100%',
+          maxWidth: '580px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          boxShadow: '0 18px 48px rgba(35,26,20,.36)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          boxSizing: 'border-box'
+        }
+      },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+          h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '7px' } },
+            app.ico('verify', 16),
+            h('span', { style: { fontSize: '14.5px', fontWeight: 800, color: '#3A2C22' } },
+              en ? 'Class Recording Saved Successfully!' : 'Đã lưu xong video ghi lại buổi học!')
+          ),
+          h('button', {
+            type: 'button',
+            'data-rt': 'rtc-rec-modal-close',
+            onClick: function () { st.recResultModalOpen = false; refreshUi(app); },
+            style: btnStyle('#fff', '#3A2C22', '5px 11px', '12px', _bD)
+          }, '✕')
+        ),
+
+        h('video', {
+          'data-rt': 'rtc-rec-preview-video',
+          src: st.lastRecUrl,
+          controls: true,
+          playsInline: true,
+          style: {
+            width: '100%',
+            maxHeight: '250px',
+            borderRadius: '12px',
+            background: '#3A2C22',
+            display: 'block'
+          }
+        }),
+
+        h('div', {
+          style: {
+            background: '#FBF4E6',
+            border: _bG,
+            borderRadius: '13px',
+            padding: '10px 13px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '5px'
+          }
+        },
+          h('div', { style: { fontSize: '12px', fontWeight: 800, color: '#3A2C22', wordBreak: 'break-word' } },
+            (en ? 'Saved to your computer\'s "Downloads" folder: ' : '✓ Video đã lưu trong thư mục "Tải xuống" (Downloads) trên máy tính: ')
+            + st.lastRecFileName + ' (' + formatRecSize(st.lastRecBytes) + ')'),
+          h('div', { style: { fontSize: '11px', fontWeight: 600, color: '#5C4336', lineHeight: 1.45 } },
+            isUnder20Mb
+              ? (en
+                  ? ' Video does not auto-publish silently — click the orange button below to upload it straight to your Class Lesson (Library) with download protection.'
+                  : 'Video không tự đăng ngầm lên web để Giáo viên kiểm duyệt trước — bấm nút cam bên dưới để đưa thẳng lên Bài giảng của Lớp (tự khóa chống học viên tải về).')
+              : (en
+                  ? 'Full-length recordings (> 20 MB) are saved locally at $0 cost: click the orange button below to open the Class Lesson editor, drag this .MP4 from Downloads into Google Drive / YouTube Unlisted, and paste the link (Gobita locks learner downloads).'
+                  : 'Bản ghi dài (> 20 MB) lưu về máy với chi phí $0: bấm nút cam bên dưới để mở sẵn Bài giảng của Lớp → kéo tệp .MP4 từ thư mục Downloads vào Google Drive / YouTube Không công khai → dán link để Gobita tự khóa chống học viên tải về.'))
+        ),
+
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+          h('button', {
+            type: 'button',
+            'data-rt': 'rtc-rec-to-library',
+            onClick: function () {
+              st.recResultModalOpen = false;
+              if (app && typeof app.openLibraryUploadFromRecording === 'function') {
+                app.openLibraryUploadFromRecording({
+                  blob: st.lastRecBlob,
+                  fileName: st.lastRecFileName,
+                  mime: st.lastRecMime,
+                  bytes: st.lastRecBytes
+                });
+              }
+            },
+            style: btnStyle('#F97300', '#fff', '9px 16px', '12px', 'none')
+          }, app.ico('upload', 14), h('span', null, en ? 'Publish to Class Lesson (Library) →' : 'Đưa lên Bài giảng của Lớp (Thư viện) →')),
+          h('a', {
+            'data-rt': 'rtc-rec-dl',
+            href: st.lastRecUrl,
+            download: st.lastRecFileName,
+            style: Object.assign(btnStyle('#3A2C22', '#F2CE73', '9px 14px', '11.5px', 'none'), { textDecoration: 'none' })
+          }, app.ico('download', 13), h('span', null, en ? 'Download .MP4 again' : 'Tải lại tệp .MP4 về máy'))
+        )
+      )
+    );
+  }
+
   function renderHostBar(app) {
     var s = app.state;
     if (!app.rtOn() || !s.rt || s.rt.mode !== 'host' || app.rtEnded()) return null;
@@ -2771,16 +3357,7 @@
       }
     });
 
-    var modeBtn = function (k, labelVi, labelEn) {
-      var sel = vmode === k;
-      return h('button', {
-        key: k,
-        type: 'button',
-        'data-rt-vmode': k,
-        onClick: function () { hostSetVoiceMode(app, k); },
-        style: btnStyle(sel ? '#3A2C22' : '#FCFAF6', sel ? '#F2CE73' : '#3A2C22', '5px 11px', '11px', sel ? '1px solid #3A2C22' : _bD)
-      }, en ? labelEn : labelVi);
-    };
+    var activeExtrasCount = (st.myCamOn ? 1 : 0) + (st.laserModeOn ? 1 : 0) + (rtc.allowStuScreen ? 1 : 0) + (rtc.allowStuPointer ? 1 : 0) + (vmode === 'hand' ? 1 : 0);
 
     return h('div', {
       'data-rt': 'rtc-host-bar',
@@ -2799,7 +3376,33 @@
       }
     },
       renderAudioSinkEl(app, h),
+      renderHostToolsModal(app, h, en, rtc, active),
+      renderPostRecResultModal(app, h, en),
       renderRescueBanner(app, h, en, true),
+      (st.recActive && !st.recStartBannerDismissed) ? h('div', {
+        'data-rt': 'rtc-rec-started-banner',
+        style: {
+          background: '#FCE8E6',
+          border: '1.5px solid #D72638',
+          borderRadius: '12px',
+          padding: '7px 12px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          flexWrap: 'wrap'
+        }
+      },
+        h('span', { style: { fontSize: '11.5px', fontWeight: 800, color: '#3A2C22' } },
+          en
+            ? ('Class recording started (' + formatMmSs(st.recElapsedSec) + ') — capturing shared screen & class voices. Click "Stop recording" anytime to get the .MP4 video.')
+            : ('Đã bắt đầu ghi lại buổi học (' + formatMmSs(st.recElapsedSec) + ') — đang thu màn hình chiếu và tiếng nói của cả lớp. Bấm "Dừng ghi" khi muốn lưu tệp .MP4.')),
+        h('button', {
+          type: 'button',
+          onClick: function () { st.recStartBannerDismissed = true; refreshUi(app); },
+          style: { background: 'transparent', border: 'none', color: '#6B5044', fontWeight: 800, cursor: 'pointer', fontSize: '12px' }
+        }, '✕')
+      ) : null,
       st.recoverCandidate ? h('div', {
         'data-rt': 'rtc-rec-recover',
         style: {
@@ -2850,25 +3453,17 @@
           h('span', { style: { fontSize: '12px', fontWeight: 800, color: '#3A2C22' } },
             active
               ? (rtc.stageOn
-                  ? (en ? 'Sharing screen 1080p + 2-way class audio (< 0.25s)' : 'Đang chiếu màn hình 1080p + Đàm thoại 2 chiều (< 0,25s)')
-                  : (en ? 'In-room 2-way voice active (0 external Meet tabs)' : 'Đang bật Âm thanh & Mic trực tiếp trong phòng (0 cần mở Meet)'))
-              : (en ? 'Present screen & control all class mics right here (no extra tabs)' : 'Chiếu màn hình & điều khiển tắt/mở mic cả lớp ngay tại đây')
+                  ? (en ? '1080p sharp screen + 2-way class audio (< 0.25s)' : 'Đang chiếu màn hình 1080p sắc nét + Tiếng cả lớp (< 0,25s)')
+                  : (en ? 'In-room class audio active' : 'Đang bật Âm thanh & Mic trực tiếp trong phòng'))
+              : (en ? 'Present 1080p screen & control class mics right here' : 'Chiếu màn hình 1080p sắc nét & điều khiển mic cả lớp ngay tại đây')
           )
         ),
-        active ? h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-          h('button', {
-            type: 'button',
-            'data-rt': 'rtc-switch-backup',
-            onClick: function () { hostStopAllRtc(app, true); },
-            style: btnStyle('#FBF4E6', '#6B5044', '5px 11px', '11px', _bG)
-          }, app.ico('link', 13), h('span', null, en ? 'Switch to Backup (Meet / YouTube)' : 'Chuyển sang Dự phòng Meet / YouTube')),
-          h('button', {
-            type: 'button',
-            'data-rt': 'rtc-stop-all',
-            onClick: function () { hostStopAllRtc(app, false); },
-            style: btnStyle('transparent', '#D72638', '5px 11px', '11px', '1px solid #D72638')
-          }, app.ico('close', 12), h('span', null, en ? 'Stop' : 'Dừng phát'))
-        ) : null
+        active ? h('button', {
+          type: 'button',
+          'data-rt': 'rtc-stop-all',
+          onClick: function () { hostStopAllRtc(app, false); },
+          style: btnStyle('transparent', '#D72638', '5px 11px', '11px', '1px solid #D72638')
+        }, app.ico('close', 12), h('span', null, en ? 'Stop' : 'Dừng phát')) : null
       ),
 
       !active ? h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
@@ -2880,18 +3475,13 @@
           style: btnStyle('#F97300', '#fff', '9px 16px', '12px', 'none')
         }, app.ico('monitor', 15), h('span', null, st.busy === 'stage'
           ? (en ? 'Starting stage…' : 'Đang mở sân khấu…')
-          : (en ? 'Share Screen & Turn On Room Audio' : 'Phát màn hình & Bật tiếng trong phòng'))),
+          : (en ? 'Share Screen & Turn On Class Audio' : 'Phát màn hình & Bật tiếng lớp'))),
         h('button', {
           type: 'button',
-          'data-rt': 'rtc-start-voice',
-          disabled: !!st.busy,
-          onClick: function () { hostStartStage(app, false); },
-          style: btnStyle('#3A2C22', '#F2CE73', '9px 15px', '12px', 'none')
-        }, app.ico('mic', 14), h('span', null, st.busy === 'voice'
-          ? (en ? 'Connecting audio…' : 'Đang bật tiếng…')
-          : (en ? 'Voice & Mic Control Only' : 'Chỉ bật Âm thanh & Mic phòng'))),
-        h('span', { style: { fontSize: '11px', fontWeight: 600, color: '#6F6152' } },
-          en ? 'YouTube / Google Meet links below stay ready as 1-click Backup.' : 'Link YouTube / Google Meet bên dưới vẫn giữ nguyên làm Dự phòng 1 chạm.')
+          'data-rt': 'rtc-tools-btn',
+          onClick: function () { st.toolsModalOpen = true; refreshUi(app); },
+          style: btnStyle('#FCFAF6', '#3A2C22', '9px 14px', '11.5px', _bD)
+        }, app.ico('settings', 14), h('span', null, en ? 'Tools & Backup' : 'Công cụ & Dự phòng'))
       ) : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
         h('div', { style: { display: 'flex', gap: '7px', flexWrap: 'wrap', alignItems: 'center' } },
           h('button', {
@@ -2913,62 +3503,28 @@
             onClick: function () { hostMuteAll(app); },
             style: btnStyle('#FCFAF6', '#D72638', '7px 13px', '11.5px', '1px solid #D72638')
           }, app.ico('mute', 14), h('span', null, en ? 'Mute All Learners' : 'Tắt mic cả lớp')),
-          !rtc.stageOn ? h('button', {
-            type: 'button',
-            'data-rt': 'rtc-add-screen',
-            onClick: function () { hostStartStage(app, true); },
-            style: btnStyle('#FBF4E6', '#3A2C22', '7px 12px', '11.5px', _bG)
-          }, app.ico('monitor', 14), h('span', null, en ? '+ Share Screen' : '+ Chiếu màn hình GV')) : h('button', {
-            type: 'button',
-            'data-rt': 'rtc-change-screen',
-            onClick: function () { acquireDisplayScreen(app).catch(function () {}); },
-            style: btnStyle('#FCFAF6', '#3A2C22', '7px 12px', '11.5px', _bD)
-          }, app.ico('monitor', 14), h('span', null, en ? 'Switch window' : 'Đổi màn chiếu')),
-          h('button', {
-            type: 'button',
-            'data-rt': 'rtc-cam-toggle',
-            onClick: function () { toggleLocalCamera(app); },
-            style: btnStyle(st.myCamOn ? '#3A2C22' : '#FCFAF6', st.myCamOn ? '#F2CE73' : '#3A2C22', '7px 12px', '11.5px', _bD)
-          }, app.ico('camera', 14), h('span', null, st.myCamOn ? (en ? 'Spotlight Cam: ON' : 'Cam góc nhỏ: Bật') : (en ? 'Spotlight Cam' : 'Bật Cam góc nhỏ'))),
-          st.myCamOn ? h('button', {
-            type: 'button',
-            'data-rt': 'rtc-blur-toggle',
-            onClick: function () { toggleCamBlur(app); },
-            style: btnStyle(st.myBlurOn ? '#FBF4E6' : '#FCFAF6', '#3A2C22', '6px 11px', '11px', st.myBlurOn ? _bG : _bD)
-          }, h('span', null, st.myBlurOn ? (en ? '✓ Blur background' : '✓ Đang làm mờ nền') : (en ? 'Blur background' : 'Làm mờ nền'))) : null,
-          rtc.stageOn ? h('button', {
-            type: 'button',
-            'data-rt': 'rtc-laser-toggle',
-            'data-laser-on': st.laserModeOn ? '1' : '0',
-            onClick: function () { hostToggleLaser(app); },
-            style: btnStyle(st.laserModeOn ? '#D72638' : '#FCFAF6', st.laserModeOn ? '#fff' : '#3A2C22', '6px 12px', '11px', st.laserModeOn ? 'none' : _bD)
-          }, app.ico('target', 13), h('span', null, st.laserModeOn ? (en ? 'Laser Pointer: ON' : 'Bút chỉ Laser: Bật') : (en ? 'Laser Pointer' : 'Bút chỉ Laser'))) : null,
-          studentPresenting ? h('button', {
-            type: 'button',
-            'data-rt': 'rtc-reclaim-stage',
-            onClick: function () { hostReclaimStage(app); },
-            style: btnStyle('#F97300', '#fff', '6px 13px', '11.5px', 'none')
-          }, app.ico('monitor', 13), h('span', null, en ? 'Reclaim Teacher Screen' : 'Thu hồi về màn Giáo viên')) : null,
           h('button', {
             type: 'button',
             'data-rt': 'rtc-rec-toggle',
             'data-rec-on': st.recActive ? '1' : '0',
+            title: en ? 'Save class video (.MP4) including shared screen and all class voices' : 'Lưu video buổi học (.MP4) gồm cả màn hình chiếu và tiếng nói của cả lớp',
             onClick: function () { hostToggleRecording(app); },
-            style: btnStyle(st.recActive ? '#D72638' : '#FCFAF6', st.recActive ? '#fff' : '#3A2C22', '6px 12px', '11px', st.recActive ? 'none' : _bD)
-          }, app.ico('video', 13), h('span', null, st.recActive ? (en ? 'Stop & Save 2-Way Record' : 'Dừng & Lưu ghi hình 2 chiều') : (en ? 'Record 2-Way (.MP4)' : 'Ghi hình 2 chiều (.MP4)'))),
-          (rtc.stageOn || st.myCamOn) ? h('button', {
+            style: btnStyle(st.recActive ? '#D72638' : '#FCFAF6', st.recActive ? '#fff' : '#3A2C22', '7px 13px', '11.5px', st.recActive ? 'none' : _bD)
+          }, app.ico('video', 14), h('span', null, st.recActive
+            ? ((en ? 'Stop recording (' : 'Dừng ghi (') + formatMmSs(st.recElapsedSec) + ')')
+            : (en ? 'Record class' : 'Ghi lại buổi học'))),
+          studentPresenting ? h('button', {
             type: 'button',
-            'data-rt': 'rtc-preview-toggle',
-            onClick: function () { st.hostPreviewOpen = !st.hostPreviewOpen; refreshUi(app); },
-            style: btnStyle('transparent', '#6B5044', '6px 10px', '11px', _bD)
-          }, h('span', null, st.hostPreviewOpen ? (en ? 'Hide preview ▴' : 'Ẩn xem trước ▴') : (en ? 'Preview stage ▾' : 'Xem trước màn chiếu ▾'))) : null
-        ),
-
-        h('div', { 'data-rt': 'rtc-mic-mode', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
-          h('span', { style: { fontSize: '11px', fontWeight: 800, color: '#6B5044' } }, en ? 'Learner Mic Rule:' : 'Quyền Mic lớp:'),
-          modeBtn('open', 'Tự do bật/tắt (vào phòng Tắt)', 'Open toggle (enter muted)'),
-          modeBtn('ptt', 'Chỉ giữ phím Space để nói', 'Hold Spacebar only'),
-          modeBtn('hand', 'Khóa mic · Giơ tay xin nói', 'Locked · Raise hand')
+            'data-rt': 'rtc-reclaim-stage',
+            onClick: function () { hostReclaimStage(app); },
+            style: btnStyle('#F97300', '#fff', '7px 13px', '11.5px', 'none')
+          }, app.ico('monitor', 13), h('span', null, en ? 'Reclaim Teacher Screen' : 'Thu hồi về màn Giáo viên')) : null,
+          h('button', {
+            type: 'button',
+            'data-rt': 'rtc-tools-btn',
+            onClick: function () { st.toolsModalOpen = true; refreshUi(app); },
+            style: btnStyle(activeExtrasCount > 0 ? '#FBF4E6' : '#FCFAF6', '#3A2C22', '7px 13px', '11.5px', activeExtrasCount > 0 ? _bG : _bD)
+          }, app.ico('settings', 14), h('span', null, (en ? 'Tools & Backup' : 'Công cụ & Dự phòng') + (activeExtrasCount > 0 ? ' (' + activeExtrasCount + ')' : '')))
         ),
 
         openSpeakers.length > 0 ? h('div', {
@@ -3043,11 +3599,64 @@
 
         st.hostPreviewOpen ? h('div', {
           'data-rt': 'rtc-host-preview',
-          style: { background: '#3A2C22', borderRadius: '12px', padding: '8px', maxWidth: '460px' }
+          style: st.hostPreviewExpanded
+            ? {
+                position: 'fixed',
+                inset: '16px',
+                zIndex: 9975,
+                background: '#3A2C22',
+                borderRadius: '16px',
+                padding: '12px 14px',
+                boxShadow: '0 20px 60px rgba(0,0,0,.55)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                boxSizing: 'border-box'
+              }
+            : {
+                background: '#3A2C22',
+                borderRadius: '12px',
+                padding: '10px 12px',
+                width: '100%',
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '7px'
+              }
         },
-          st.laserModeOn ? h('div', { style: { fontSize: '10.5px', fontWeight: 700, color: '#F2CE73', marginBottom: '5px' } },
-            en ? 'Click or drag on the screen below to point/circle live on every learner screen:' : 'Bấm hoặc rê chuột trên khung hình dưới để khoanh vòng đỏ / trỏ Laser lên màn hình cả lớp:') : null,
-          h('div', { style: { position: 'relative', width: '100%', aspectRatio: '16/9', borderRadius: '8px', overflow: 'hidden', background: '#3A2C22' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+            h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+              h('button', {
+                type: 'button',
+                'data-rt': 'rtc-preview-laser-btn',
+                onClick: function () { st.laserModeOn = !st.laserModeOn; refreshUi(app); },
+                style: btnStyle(st.laserModeOn ? '#D72638' : '#52382B', st.laserModeOn ? '#fff' : '#F2CE73', '4px 11px', '11px', 'none')
+              }, app.ico('target', 12), h('span', null, st.laserModeOn ? (en ? 'Laser: ON (Click/drag below)' : 'Bút Laser: Đang bật (Bấm/khoanh bên dưới)') : (en ? 'Turn On Laser' : 'Bật Bút Laser'))),
+              h('span', { style: { fontSize: '10.5px', fontWeight: 700, color: '#EDE4D8' } },
+                rtc.allowStuPointer
+                  ? (en ? '2-Way Learner Pointer: ON (learners can highlight questions)' : 'Chỉ điểm 2 chiều HV: Đang bật (hiện tên học viên khi chấm hỏi)')
+                  : (en ? 'Wide Stage Preview' : 'Khung sân khấu rộng (bấm Phóng to để khoanh chữ nhỏ rõ nét)'))
+            ),
+            h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+              h('button', {
+                type: 'button',
+                'data-rt': 'rtc-pip-float',
+                onClick: function () { openFloatingPipWindow(app); },
+                style: btnStyle('#52382B', '#F2CE73', '4px 10px', '11px', '1px solid #C9A24E')
+              }, app.ico('pin', 12), h('span', null, en ? 'Floating Mini Window' : 'Cửa sổ nổi')),
+              h('button', {
+                type: 'button',
+                'data-rt': 'rtc-host-preview-expand',
+                onClick: function () { st.hostPreviewExpanded = !st.hostPreviewExpanded; refreshUi(app); },
+                style: btnStyle('#F2CE73', '#3A2C22', '4px 11px', '11px', 'none')
+              }, app.ico(st.hostPreviewExpanded ? 'minimize' : 'maximize', 12), h('span', null, st.hostPreviewExpanded ? (en ? 'Exit Full View (Esc)' : 'Thu nhỏ (Esc)') : (en ? 'Expand Stage' : 'Phóng to khung Laser')))
+            )
+          ),
+          h('div', {
+            style: st.hostPreviewExpanded
+              ? { position: 'relative', width: '100%', flex: 1, minHeight: 0, borderRadius: '10px', overflow: 'hidden', background: '#231A14' }
+              : { position: 'relative', width: '100%', aspectRatio: '16/9', borderRadius: '8px', overflow: 'hidden', background: '#3A2C22' }
+          },
             h('video', {
               'data-rt': 'rtc-host-preview-video',
               muted: true,
@@ -3079,21 +3688,27 @@
         }
       },
         h('span', { style: { fontSize: '11.5px', fontWeight: 800, color: '#3A2C22' } },
-          (en ? '2-Way Recording ready: ' : 'Bản ghi 2 chiều đã sẵn sàng: ') + st.lastRecFileName + ' (' + Math.max(1, Math.round((st.lastRecBytes || 0) / 1024)) + ' KB)'),
+          (en ? 'Saved in Downloads: ' : 'Đã lưu trong Tải xuống (Downloads): ') + st.lastRecFileName + ' (' + formatRecSize(st.lastRecBytes) + ')'),
         h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
+          h('button', {
+            type: 'button',
+            'data-rt': 'rtc-rec-open-modal',
+            onClick: function () { st.recResultModalOpen = true; refreshUi(app); },
+            style: btnStyle('#F97300', '#fff', '5px 12px', '11px', 'none')
+          }, app.ico('upload', 12), h('span', null, en ? 'Preview & Publish to Class →' : 'Xem thử & Đưa lên Bài giảng Lớp →')),
           h('a', {
             'data-rt': 'rtc-rec-dl',
             href: st.lastRecUrl,
             download: st.lastRecFileName,
             style: Object.assign(btnStyle('#3A2C22', '#F2CE73', '5px 11px', '11px', 'none'), { textDecoration: 'none' })
-          }, app.ico('download', 12), h('span', null, en ? 'Download video' : 'Tải bản ghi về máy')),
+          }, app.ico('download', 12), h('span', null, en ? 'Download .MP4' : 'Tải lại .MP4')),
           !st.recCloudUrl ? (st.r2Configured === false ? null : h('button', {
             type: 'button',
             'data-rt': 'rtc-rec-upload-r2',
             disabled: !!st.recUploadingR2,
             onClick: function () { uploadRecordingToR2(app); },
-            style: btnStyle('#F97300', '#fff', '5px 11px', '11px', 'none')
-          }, app.ico('upload', 12), h('span', null, st.recUploadingR2 ? (en ? 'Uploading R2…' : 'Đang tải lên R2…') : (en ? 'Save to Cloud R2' : 'Lưu lên đám mây R2')))) : h('a', {
+            style: btnStyle('#FBF4E6', '#3A2C22', '5px 11px', '11px', _bG)
+          }, app.ico('cloud', 12), h('span', null, st.recUploadingR2 ? (en ? 'Uploading R2…' : 'Đang tải lên R2…') : (en ? 'Save to Cloud R2' : 'Lưu lên đám mây R2')))) : h('a', {
             'data-rt': 'rtc-rec-cloud-link',
             href: st.recCloudUrl,
             target: '_blank',
@@ -3170,8 +3785,8 @@
         style: btnStyle(st.myMicOn ? '#F97300' : '#FCFAF6', st.myMicOn ? '#fff' : '#3A2C22', '6px 13px', '11.5px', st.myMicOn ? 'none' : _bG)
       }, app.ico(st.myMicOn ? 'mic' : 'mute', 14),
         h('span', null, st.myMicOn
-          ? (st.pttHolding ? (en ? 'Space PTT: ON' : 'Đang giữ Space nói') : (en ? 'Mic ON (Tap to mute)' : 'Đang mở Mic (Bấm để tắt)'))
-          : (en ? 'Unmute Mic (or hold Space)' : 'Bật Mic nói (hoặc giữ Space)'))
+          ? (en ? 'Mic ON (Tap to mute)' : 'Mic đang bật (Bấm để tắt)')
+          : (en ? 'Unmute Mic' : 'Bật Mic nói'))
       );
     }
 
@@ -3282,43 +3897,52 @@
       h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
         h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
           renderRecBadge(app, h, en, rtc),
-          h('button', {
+          (st.autoplayBlocked || st.speakerMuted) ? h('button', {
             type: 'button',
             'data-rt': 'rtc-speaker-btn',
             onClick: function () {
-              st.speakerMuted = !st.speakerMuted;
+              st.speakerMuted = false;
+              st.autoplayBlocked = false;
               ensureAudioGraph(app);
               bindMediaElements(app);
               refreshUi(app);
             },
-            style: btnStyle(st.autoplayBlocked ? '#F97300' : (st.speakerMuted ? '#EDE4D8' : '#3A2C22'), st.autoplayBlocked ? '#fff' : (st.speakerMuted ? '#6B5044' : '#F2CE73'), '5px 11px', '11px', 'none')
-          }, app.ico(st.speakerMuted ? 'mute' : 'audio', 13),
-            h('span', null, st.autoplayBlocked
-              ? (en ? 'Tap to enable class speaker' : 'Chạm để bật loa nghe lớp')
-              : (st.speakerMuted ? (en ? 'Speaker OFF' : 'Loa: Đang tắt') : (en ? 'Class Audio ON' : 'Đang nghe lớp')))
-          ),
+            style: btnStyle('#F97300', '#fff', '5px 11px', '11px', 'none')
+          }, app.ico('audio', 13), h('span', null, en ? 'Tap to enable class audio' : 'Chạm để bật loa nghe lớp')) : null,
           rtc.voiceOn ? micControlEl : null
         ),
         h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+          (rtc.allowStuPointer && rtc.stageOn) ? h('button', {
+            type: 'button',
+            'data-rt': 'rtc-stu-pointer-toggle',
+            'data-ptr-on': st.stuPointerModeOn ? '1' : '0',
+            onClick: function () {
+              st.stuPointerModeOn = !st.stuPointerModeOn;
+              setNotice(app, st.stuPointerModeOn
+                ? (en ? 'Tap or drag on the live screen below to highlight a question with your name.' : 'Hãy chấm hoặc khoanh trực tiếp lên màn hình bài giảng bên dưới để hỏi Giáo viên.')
+                : null, 'info');
+            },
+            style: btnStyle(st.stuPointerModeOn ? '#3A2C22' : '#FCFAF6', st.stuPointerModeOn ? '#F2CE73' : '#3A2C22', '5px 11px', '11px', st.stuPointerModeOn ? 'none' : _bG)
+          }, app.ico('target', 13), h('span', null, st.stuPointerModeOn ? (en ? 'Pointing ON ✓ (Tap screen)' : 'Đang bật Chỉ điểm ✓') : (en ? 'Point to ask Teacher' : 'Chỉ điểm hỏi GV'))) : null,
           st.myScreenOn ? h('button', {
             type: 'button',
             'data-rt': 'rtc-stop-my-screen',
             onClick: function () { learnerStopScreen(app, false); },
             style: btnStyle('#D72638', '#fff', '5px 11px', '11px', 'none')
-          }, app.ico('close', 12), h('span', null, en ? 'Stop My Screen' : 'Dừng chiếu màn hình')) : h('button', {
+          }, app.ico('close', 12), h('span', null, en ? 'Stop My Screen' : 'Dừng chiếu màn hình')) : (rtc.allowStuScreen ? h('button', {
             type: 'button',
             'data-rt': 'rtc-req-screen',
             'data-req-on': st.handScreen ? '1' : '0',
             onClick: function () { learnerRequestScreen(app); },
             style: btnStyle(st.handScreen ? '#3A2C22' : '#FCFAF6', st.handScreen ? '#F2CE73' : '#3A2C22', '5px 11px', '11px', _bD)
-          }, app.ico('monitor', 13), h('span', null, st.handScreen ? (en ? 'Screen requested ✓' : 'Đã xin chiếu màn ✓') : (en ? 'Share screen for review' : 'Xin chiếu màn sửa bài'))),
-          (st.myMicOn || isInvited) ? h('button', {
+          }, app.ico('monitor', 13), h('span', null, st.handScreen ? (en ? 'Screen requested ✓' : 'Đã xin chiếu màn ✓') : (en ? 'Share screen for review' : 'Xin chiếu màn sửa bài'))) : null),
+          (rtc.allowStuCam && (st.myMicOn || isInvited)) ? h('button', {
             type: 'button',
             'data-rt': 'rtc-my-cam',
             onClick: function () { toggleLocalCamera(app); },
             style: btnStyle(st.myCamOn ? '#3A2C22' : '#FCFAF6', st.myCamOn ? '#F2CE73' : '#3A2C22', '5px 11px', '11px', _bD)
           }, app.ico('camera', 13), h('span', null, st.myCamOn ? (en ? 'Cam ON' : 'Tắt Camera') : (en ? 'Open Cam' : 'Mở Camera'))) : null,
-          st.myCamOn ? h('button', {
+          (rtc.allowStuCam && st.myCamOn) ? h('button', {
             type: 'button',
             'data-rt': 'rtc-my-blur',
             onClick: function () { toggleCamBlur(app); },
@@ -3473,8 +4097,30 @@
     );
   }
 
+  function handleEsc(app) {
+    var st = app && app._gbRtcState;
+    if (!st) return false;
+    if (st.recResultModalOpen) {
+      st.recResultModalOpen = false;
+      refreshUi(app);
+      return true;
+    }
+    if (st.toolsModalOpen) {
+      st.toolsModalOpen = false;
+      refreshUi(app);
+      return true;
+    }
+    if (st.hostPreviewExpanded) {
+      st.hostPreviewExpanded = false;
+      refreshUi(app);
+      return true;
+    }
+    return false;
+  }
+
   window.GobitaLiveRTC = {
-    version: '1.2.0-t391',
+    version: '1.4.0-t638',
+    handleEsc: handleEsc,
     onRoomEnter: onRoomEnter,
     onRoomLeave: onRoomLeave,
     onRtState: onRtState,
