@@ -1,6 +1,6 @@
 /**
- * GobitaChillEngine v6.0 — "Gobita Chill Sanctuary Anthology" (16 ~2m30s 1080p Suites: 6 Approved Vol.1 + 10 Diverse-Medium Vol.2)
- * Designed for Gobita Learn (#/shop · #/space · #/profile)
+ * GobitaChillEngine v6.1 — "Gobita Chill Sanctuary Anthology" (16 APPROVED ~2m30s Suites: Vol.1 Q215-Q219=A + Vol.2 Q225-Q227=A + Focus Pomodoro & Space Dock)
+ * Designed for Gobita Learn (#/shop · #/space · #/profile — 100% Drop-In Superset of T-640 v0.1.209)
  *
  * Artistic & Psychoacoustic Laws Enforced:
  *  - Multi-Scene Anthology Cinema (108 Unique 1080p Scenes, 0.00% Gemini Logo):
@@ -265,6 +265,409 @@
         '7. Đảo cối xay gió nhỏ lơ lửng giữa tầng mây chạng vạng',
         '8. Bến gỗ cuối biển gương nơi ánh đèn chạm chân trời sao'
       ]
+    },
+    {
+      code: 'THM-CHILL-07',
+      id: 'chill_v2_chibi_bakery',
+      slug: 'thm_09_chibi_cloud_bakery_garden',
+      volume: 2,
+      medium_tag: 'chibi',
+      series: 'vol2_art',
+      series_vi: 'Vol.2 · Chibi 3D, Anime & Màu Nước',
+      series_en: 'Vol.2 · Chibi 3D, Anime & Fine-Art Watercolor',
+      style_vi: 'Chibi 3D Diorama · Tiệm Bánh Mây & Vườn Trà Nắng Sớm',
+      style_en: '3D Chibi Clay & Tilt-Shift Toy Diorama',
+      name_vi: 'Tiệm Bánh Mây Chibi & Khu Vườn Trà Sữa Nắng Ấm',
+      name_en: 'Chibi Cloud-Bakery Island & Warm Matcha Garden',
+      piece_title: '"Balloon" — Purrple Cat (CC-BY 4.0 · Pastel Cloud Chillhop)',
+      artist: 'Purrple Cat',
+      license: 'CC-BY 4.0',
+      duration_sec: 144.00,
+      duration_str: '02:24',
+      sound_vi: 'Pastel Cloud-Bakery Lo-Fi Chillhop (Purrple Cat) · Gió đồi cỏ êm',
+      sound_en: 'Pastel Cloud-Bakery Lo-Fi Chillhop ("Balloon" · Purrple Cat)',
+      emotion_vi: 'Ngọt ngào tươi sáng · Xua tan áp lực bằng thế giới Chibi đất sét ấm',
+      emotion_en: 'Playful Cozy Comfort · Warm Vinyl Chibi Diorama & Soft Cloud Beat',
+      inspiration: '6-Scene 3D Chibi Clay Bakery Diorama × Purrple Cat "Balloon"',
+      unlock_mode: 'free',
+      price_points: 0,
+      price_social: 0,
+      rarity: 'SSR',
+      accent: '#E69A8D',
+      notes_vi: 'Phim Chibi 3D 2:24 (6 cảnh tiệm bánh mây) & Chillhop nắng sớm.',
+      notes_en: '2:24 6-scene 3D Chibi cloud-bakery film with pastel chillhop.',
+      scene_cuts_sec: [0, 24.0, 48.0, 72.0, 96.0, 120.0, 144.0],
+      chapters_vi: [
+        '1. Đảo nhỏ tiệm bánh sừng bò & ống khói mây bông',
+        '2. Bàn trà matcha gốm tròn & bánh macaron dâu nắng sớm',
+        '3. Guồng nước gỗ tí hon & suối kẹo trong vắt bên lọ mật ong',
+        '4. Nhà kính tròn tí hon ươm bí ngô & dây đèn đom đóm ấm',
+        '5. Xe sách màu bạc hà dưới tán đào phai rụng cánh',
+        '6. Sân thượng võng mây & kính thiên văn kẹo bông hoàng hôn'
+      ]
+    },
+    {
+      code: 'THM-CHILL-08',
+      id: 'chill_v2_ue5_crystal_falls',
+      slug: 'thm_10_ue5_floating_crystal_falls',
+      volume: 2,
+      medium_tag: 'game',
+      series: 'vol2_game',
+      series_vi: 'Vol.2 · Thế Giới Game 3D & Pixel HD-2D',
+      series_en: 'Vol.2 · Game Worlds (UE5, HD-2D Pixel & 3D Indie)',
+      style_vi: 'Game Thế Giới Mở UE5 · Thung Lũng Pha Lê & Thác Lơ Lửng',
+      style_en: 'Unreal Engine 5 Open-World Fantasy RPG Sanctuary',
+      name_vi: 'Thung Lũng Pha Lê Phép Thuật & Thác Nước Lơ Lửng',
+      name_en: 'UE5 Floating Crystal Falls & Sunlit Elven Ruins',
+      piece_title: '"Northern Glade" — Kevin MacLeod (CC-BY 4.0 · Fantasy Harp)',
+      artist: 'Kevin MacLeod',
+      license: 'CC-BY 4.0',
+      duration_sec: 146.50,
+      duration_str: '02:27',
+      sound_vi: 'Đàn Hạc Cổ Tích & Ambient Pha Lê (Kevin MacLeod) · Sương thác xa',
+      sound_en: 'Enchanted Fantasy Harp & Pad ("Northern Glade" · Kevin MacLeod)',
+      emotion_vi: 'Phiêu lưu thư thái · Đắm mình giữa thánh địa game thế giới mở UE5',
+      emotion_en: 'Majestic RPG Sanctuary · Floating Waterfalls & Gentle Woodland Harp',
+      inspiration: '6-Scene Unreal Engine 5 Lumen Sky-Falls × "Northern Glade"',
+      unlock_mode: 'shop_either',
+      price_points: 200,
+      price_social: 65,
+      rarity: 'UR+',
+      accent: '#3FA7A3',
+      notes_vi: 'Phim Game UE5 2:27 (6 cảnh đảo thác pha lê) & đàn hạc rừng nắng.',
+      notes_en: '2:27 6-scene UE5 floating crystal falls film with fantasy harp.',
+      scene_cuts_sec: [0, 24.42, 48.83, 73.25, 97.67, 122.08, 146.5],
+      chapters_vi: [
+        '1. Cổng cẩm thạch cổ phủ dây leo & đảo thác bay nắng sớm',
+        '2. Tinh thể mana ngọc lam lơ lửng trên vòng cổ ngữ rừng nắng',
+        '3. Cầu dẫn nước đá trắng bắc qua vực thác cầu vồng',
+        '4. Thư viện cổ lộ thiên phủ rêu & quả cầu ánh sáng bay',
+        '5. Đài hỗn thiên nghi vàng quay chậm trên mỏm mây nắng',
+        '6. Hồ suối pha lê hoàng hôn & bướm sáng bay về trời chiều'
+      ]
+    },
+    {
+      code: 'THM-CHILL-09',
+      id: 'chill_v2_hd2d_pixel_harbor',
+      slug: 'thm_11_hd2d_pixel_sunset_harbor',
+      volume: 2,
+      medium_tag: 'game',
+      series: 'vol2_game',
+      series_vi: 'Vol.2 · Thế Giới Game 3D & Pixel HD-2D',
+      series_en: 'Vol.2 · Game Worlds (UE5, HD-2D Pixel & 3D Indie)',
+      style_vi: 'Game Pixel-Art HD-2D · Thị Trấn Cảng Hồng Hoàng Hôn',
+      style_en: '16-Bit HD-2D Diorama Pixel-Art Sunset Game World',
+      name_vi: 'Thị Trấn Cảng Hồng Hoàng Hôn 16-Bit HD-2D',
+      name_en: 'HD-2D Pixel-Art Coral Sunset Harbor & Clocktower',
+      piece_title: '"Wish You Were Here" — Purrple Cat (CC-BY 4.0 · Sunset Rhodes)',
+      artist: 'Purrple Cat',
+      license: 'CC-BY 4.0',
+      duration_sec: 144.50,
+      duration_str: '02:25',
+      sound_vi: 'Nostalgic Rhodes Hoàng Hôn Cảng Pixel (Purrple Cat) · Sóng vịnh êm',
+      sound_en: 'Nostalgic Sunset Rhodes Lo-Fi ("Wish You Were Here" · Purrple Cat)',
+      emotion_vi: 'Hoài niệm JRPG cổ điển · Sắc cam hồng 16-bit kết hợp bokeh 3D êm dịu',
+      emotion_en: 'Cozy 16-Bit HD-2D Nostalgia · Warm Rhodes Chords & Coral Harbor',
+      inspiration: '6-Scene Octopath/Sea-of-Stars HD-2D Harbor × "Wish You Were Here"',
+      unlock_mode: 'shop_either',
+      price_points: 180,
+      price_social: 60,
+      rarity: 'SSR',
+      accent: '#D97B66',
+      notes_vi: 'Phim Pixel HD-2D 2:25 (6 cảnh thị trấn cảng hồng) & Rhodes ấm.',
+      notes_en: '2:25 6-scene 16-bit HD-2D sunset harbor film with warm Rhodes.',
+      scene_cuts_sec: [0, 24.08, 48.17, 72.25, 96.33, 120.42, 144.5],
+      chapters_vi: [
+        '1. Cầu cảng gỗ 16-bit & thuyền buồm nhỏ dưới hoàng hôn cam hồng',
+        '2. Quảng trường tháp đồng hồ gạch đỏ & lá thu bay chiều tà',
+        '3. Quán trà gỗ nhỏ ven kênh đào pixel & nhành liễu đung đưa',
+        '4. Hải đăng mũi đá pixel soi mặt biển tím hồng bình yên',
+        '5. Cổng đền rừng đom đóm pixel & nắng chiều xuyên tán lá',
+        '6. Ban công áp mái ngắm mái ngói phố cảng lên đèn'
+      ]
+    },
+    {
+      code: 'THM-CHILL-10',
+      id: 'chill_v2_vietnam_terraces',
+      slug: 'thm_12_realistic_vietnam_golden_terraces',
+      volume: 2,
+      medium_tag: 'realistic',
+      series: 'vol2_cinema',
+      series_vi: 'Vol.2 · Điện Ảnh Thực Tế 8K & Sinh Thái',
+      series_en: 'Vol.2 · Photorealistic 8K Nature & Solarpunk Cinema',
+      style_vi: 'Điện Ảnh Thực Tế 8K · Sớm Mai Ruộng Bậc Thang Tây Bắc',
+      style_en: 'Photorealistic 8K ARRI Vietnamese Highland Sunrise Cinema',
+      name_vi: 'Sớm Mai Ruộng Bậc Thang Tây Bắc & Nắng Vàng Sương Núi',
+      name_en: 'Golden Sunrise Over Vietnamese Highland Rice Terraces',
+      piece_title: '"Relaxing Piano Music" — Kevin MacLeod (CC-BY 4.0 · Solo Piano)',
+      artist: 'Kevin MacLeod',
+      license: 'CC-BY 4.0',
+      duration_sec: 147.00,
+      duration_str: '02:27',
+      sound_vi: 'Độc tấu Dương cầm Sớm Mai Tây Bắc (Kevin MacLeod) · Suối cọn nước',
+      sound_en: 'Serene Highland Sunrise Solo Piano & Gentle Mountain Stream',
+      emotion_vi: 'Khoáng đạt tự hào · Hít thở sương sớm Mù Cang Chải ngập nắng vàng',
+      emotion_en: 'Breathtaking Vietnamese Highland Serenity · Morning Mist & Piano',
+      inspiration: '6-Scene 8K ARRI Mu Cang Chai Golden Terraces × Solo Morning Piano',
+      unlock_mode: 'shop_either',
+      price_points: 240,
+      price_social: 80,
+      rarity: 'UR+',
+      accent: '#C99A3B',
+      notes_vi: 'Phim thực tế 8K 2:27 (6 cảnh bình minh Tây Bắc) & Piano êm dịu.',
+      notes_en: '2:27 6-scene 8K Vietnam golden rice terraces film & solo piano.',
+      scene_cuts_sec: [0, 24.5, 49.0, 73.5, 98.0, 122.5, 147.0],
+      chapters_vi: [
+        '1. Biển mây bình minh tràn qua thung lũng ruộng bậc thang vàng',
+        '2. Cọn nước tre cổ quay chậm bên suối nắng sớm trong veo',
+        '3. Đồi chè Shan Tuyết sương giăng dưới nắng mật ong',
+        '4. Hiên nhà sàn gỗ mộc ngắm sóng lúa chín rì rào',
+        '5. Cầu mây tre nhỏ vắt qua suối ngọc giữa sương ban mai',
+        '6. Mặt nước ruộng gương phản chiếu hoàng hôn hổ phách Tây Bắc'
+      ]
+    },
+    {
+      code: 'THM-CHILL-11',
+      id: 'chill_v2_anime_sakura',
+      slug: 'thm_13_anime_sakura_spring_breeze',
+      volume: 2,
+      medium_tag: 'anime',
+      series: 'vol2_art',
+      series_vi: 'Vol.2 · Chibi 3D, Anime & Màu Nước',
+      series_en: 'Vol.2 · Chibi 3D, Anime & Fine-Art Watercolor',
+      style_vi: 'Anime Màu Phấn Nắng Xuân · Mùa Hoa Anh Đào & Trời Xanh',
+      style_en: 'Daylight Pastel Anime Sakura Breeze & Cumulus Sky',
+      name_vi: 'Mùa Hoa Anh Đào Nắng Xuân & Con Dốc Nhỏ Ven Đồi',
+      name_en: 'Pastel Anime Spring: Falling Sakura & Azure Cumulus Sky',
+      piece_title: '"Clair de Lune" — Claude Debussy (Public Domain · Felt-Warm)',
+      artist: 'Claude Debussy (Classical Archive)',
+      license: 'Public Domain',
+      duration_sec: 148.00,
+      duration_str: '02:28',
+      sound_vi: 'Độc tấu Dương cầm Debussy (Felt-Warm Master) · Gió xuân anh đào',
+      sound_en: 'Claude Debussy "Clair de Lune" Felt-Warm Piano & Sakura Breeze',
+      emotion_vi: 'Trong trẻo thanh xuân · Cánh hoa đào bay dưới mây trắng trời xanh',
+      emotion_en: 'Luminous Spring Nostalgia · Debussy Piano Under Falling Sakura',
+      inspiration: '6-Scene Shinkai/KyoAni Daylight Sakura Film × Debussy "Clair de Lune"',
+      unlock_mode: 'shop_either',
+      price_points: 200,
+      price_social: 65,
+      rarity: 'SSR',
+      accent: '#E58CA6',
+      notes_vi: 'Phim Anime xuân 2:28 (6 cảnh anh đào nắng xanh) & Piano Debussy.',
+      notes_en: '2:28 6-scene pastel sakura anime film & Debussy Felt-Warm piano.',
+      scene_cuts_sec: [0, 24.67, 49.33, 74.0, 98.67, 123.33, 148.0],
+      chapters_vi: [
+        '1. Con dốc nắng xuân rợp cánh anh đào bay lên nền mây trắng',
+        '2. Ghế gỗ ven sông soi bóng anh đào & gợn nước nắng trong',
+        '3. Rèm voan trắng bay bên cửa sổ lớp học nắng chiều vắng lặng',
+        '4. Cầu nhỏ sơn đỏ giữa đồng hoa cải vàng & mưa cánh đào',
+        '5. Ngã tư đường ray quê yên ả nhuộm nắng mơ chiều xuân',
+        '6. Đồi cỏ nhìn ra vịnh biển lấp lánh qua nhành anh đào chiều'
+      ]
+    },
+    {
+      code: 'THM-CHILL-12',
+      id: 'chill_v2_biolum_ocean',
+      slug: 'thm_14_realistic_bioluminescent_abyss',
+      volume: 2,
+      medium_tag: 'realistic',
+      series: 'vol2_cinema',
+      series_vi: 'Vol.2 · Điện Ảnh Thực Tế 8K & Sinh Thái',
+      series_en: 'Vol.2 · Photorealistic 8K Nature & Solarpunk Cinema',
+      style_vi: 'Điện Ảnh Đại Dương IMAX · Vũ Điệu Sứa Pha Lê Phát Quang',
+      style_en: 'Photorealistic IMAX Underwater Bioluminescent Sanctuary',
+      name_vi: 'Đại Dương Phát Quang Sinh Học & Vũ Điệu Sứa Pha Lê',
+      name_en: 'Weightless Bioluminescent Jellyfish & Sunlit Kelp Cathedral',
+      piece_title: '"Fluidscape" — Kevin MacLeod (CC-BY 4.0 · Deep Aquatic Pad)',
+      artist: 'Kevin MacLeod',
+      license: 'CC-BY 4.0',
+      duration_sec: 146.00,
+      duration_str: '02:26',
+      sound_vi: 'Ambient Không Trọng Lực Đại Dương (Kevin MacLeod) · Hải lưu ấm',
+      sound_en: 'Weightless Deep-Ocean Ambient Pad ("Fluidscape" · Kevin MacLeod)',
+      emotion_vi: 'Thả lỏng không trọng lực · Nhịp thở chậm theo đàn sứa phát quang',
+      emotion_en: 'Zero-Gravity Deep Focus · Hypnotic Jellyfish Pulse & Warm Drone',
+      inspiration: '6-Scene IMAX Underwater Bioluminescent Ocean × "Fluidscape"',
+      unlock_mode: 'shop_points',
+      price_points: 220,
+      price_social: 0,
+      rarity: 'UR+',
+      accent: '#2E9CCA',
+      notes_vi: 'Phim đại dương IMAX 2:26 (6 cảnh sứa phát quang) & Ambient biển.',
+      notes_en: '2:26 6-scene IMAX bioluminescent ocean film & aquatic meditation.',
+      scene_cuts_sec: [0, 24.33, 48.67, 73.0, 97.33, 121.67, 146.0],
+      chapters_vi: [
+        '1. Sứa pha lê phát sáng bơi chậm dưới tia nắng xuyên mặt biển',
+        '2. Rừng tảo bẹ vàng đung đưa theo sóng nắng dưới đáy biển êm',
+        '3. Vườn san hô pastel & bụi phù du lấp lánh như sao biển sâu',
+        '4. Hang nước ngọc lục bảo & chùm nắng thánh đường yên tĩnh',
+        '5. Đàn sứa trăng trong suốt trôi bồng bềnh giữa khoảng không lam',
+        '6. Vòm kính đài quan sát đáy biển ngắm dải ngân hà phù du'
+      ]
+    },
+    {
+      code: 'THM-CHILL-13',
+      id: 'chill_v2_solarpunk_dome',
+      slug: 'thm_15_solarpunk_botanical_conservatory',
+      volume: 2,
+      medium_tag: 'realistic',
+      series: 'vol2_cinema',
+      series_vi: 'Vol.2 · Điện Ảnh Thực Tế 8K & Sinh Thái',
+      series_en: 'Vol.2 · Photorealistic 8K Nature & Solarpunk Cinema',
+      style_vi: 'Kiến Trúc Sinh Thái Solarpunk · Vòm Kính Xanh Tương Lai',
+      style_en: 'Utopian Solarpunk Timber-Glass Botanical Architecture',
+      name_vi: 'Vườn Sinh Thái Tương Lai Solarpunk & Vòm Kính Xanh',
+      name_en: 'Solarpunk Botanical Biodome & Sunlit Hanging Gardens',
+      piece_title: '"Stars In Her Skies" — Scott Buckley (CC-BY 4.0 · Ambient Piano)',
+      artist: 'Scott Buckley',
+      license: 'CC-BY 4.0',
+      duration_sec: 147.50,
+      duration_str: '02:28',
+      sound_vi: 'Ambient Felt-Piano Vòm Sinh Thái (Scott Buckley) · Suối vườn treo',
+      sound_en: 'Utopian Botanical Ambient Piano ("Stars In Her Skies" · S. Buckley)',
+      emotion_vi: 'Truyền cảm hứng sáng tạo AI · Tương lai xanh tràn ngập ánh mặt trời',
+      emotion_en: 'Optimistic Creative Flow · Sunlit Timber-Glass Biodome & Piano',
+      inspiration: '6-Scene Solarpunk Botanical Atrium × Scott Buckley "Stars In Her Skies"',
+      unlock_mode: 'shop_social',
+      price_points: 0,
+      price_social: 75,
+      rarity: 'SSR',
+      accent: '#5A9E6F',
+      notes_vi: 'Phim kiến trúc Solarpunk 2:28 (6 cảnh vòm kính xanh) & Felt-Piano.',
+      notes_en: '2:28 6-scene Solarpunk botanical biodome film & ambient piano.',
+      scene_cuts_sec: [0, 24.58, 49.17, 73.75, 98.33, 122.92, 147.5],
+      chapters_vi: [
+        '1. Vòm kính gỗ uốn lượn & thác sương trong vườn treo nắng ấm',
+        '2. Kén gỗ đọc sách bên hồ sen trong nhà ngập ánh mặt trời',
+        '3. Vườn thượng uyển trên mây & cánh quạt gió hoa trắng xoay êm',
+        '4. Cầu kính phủ cây xanh nối hai tòa tháp sinh thái giữa sương',
+        '5. Phòng trà thủy canh vòm đá sáng & tường nước tre róc rách',
+        '6. Quần thể vòm kính sinh thái phản chiếu ráng chiều vàng'
+      ]
+    },
+    {
+      code: 'THM-CHILL-14',
+      id: 'chill_v2_watercolor_mediterranean',
+      slug: 'thm_16_watercolor_mediterranean_cove',
+      volume: 2,
+      medium_tag: 'anime',
+      series: 'vol2_art',
+      series_vi: 'Vol.2 · Chibi 3D, Anime & Màu Nước',
+      series_en: 'Vol.2 · Chibi 3D, Anime & Fine-Art Watercolor',
+      style_vi: 'Tranh Màu Nước Thủ Công · Vịnh Biển Địa Trung Hải Nắng Vàng',
+      style_en: 'Hand-Painted Fine-Art Watercolor Mediterranean Coast',
+      name_vi: 'Vịnh Biển Địa Trung Hải Màu Nước & Nắng Chiều Vàng',
+      name_en: 'Fine-Art Watercolor: Sunlit Lemon Pergola & Azure Cove',
+      piece_title: '"Cottages" — Kevin MacLeod (CC-BY 4.0 · Acoustic Guitar & Harp)',
+      artist: 'Kevin MacLeod',
+      license: 'CC-BY 4.0',
+      duration_sec: 145.00,
+      duration_str: '02:25',
+      sound_vi: 'Guitar Mộc & Đàn Lute Bờ Biển (Kevin MacLeod) · Gió vịnh êm',
+      sound_en: 'Gentle Plucked Acoustic Guitar & Harp ("Cottages" · Kevin MacLeod)',
+      emotion_vi: 'Nghệ thuật thư nhàn · Như kỳ nghỉ chiều hè dưới giàn chanh màu nước',
+      emotion_en: 'Artisanal Coastal Reverie · Living Cotton-Paper Wash & Acoustic Lute',
+      inspiration: '6-Scene Cotton-Paper Mediterranean Watercolor × Acoustic "Cottages"',
+      unlock_mode: 'shop_either',
+      price_points: 220,
+      price_social: 75,
+      rarity: 'UR+',
+      accent: '#4682B4',
+      notes_vi: 'Phim tranh màu nước 2:25 (6 cảnh vịnh Địa Trung Hải) & Guitar mộc.',
+      notes_en: '2:25 6-scene fine-art watercolor Mediterranean film & acoustic lute.',
+      scene_cuts_sec: [0, 24.17, 48.33, 72.5, 96.67, 120.83, 145.0],
+      chapters_vi: [
+        '1. Giàn chanh vàng màu nước bên hiên đá nhìn ra vịnh ngọc bích',
+        '2. Bậc đá vôi trắng & giàn hoa giấy tím dẫn xuống bến thuyền êm',
+        '3. Vòm đá cổ ven biển đóng khung cánh buồm trắng giữa nắng chiều',
+        '4. Bàn gỗ nhỏ bên bờ biển, sổ vẽ mở & khăn vải lanh bay nhẹ',
+        '5. Đồi ô-liu bạc rì rào trong nắng mật ong bên vách đá biển',
+        '6. Ngọn hải đăng trắng tắm ráng chiều màu mơ trên mặt vịnh lặng'
+      ]
+    },
+    {
+      code: 'THM-CHILL-15',
+      id: 'chill_v2_isometric_loft',
+      slug: 'thm_17_isometric_lofi_creator_loft',
+      volume: 2,
+      medium_tag: 'game',
+      series: 'vol2_game',
+      series_vi: 'Vol.2 · Thế Giới Game 3D & Pixel HD-2D',
+      series_en: 'Vol.2 · Game Worlds (UE5, HD-2D Pixel & 3D Indie)',
+      style_vi: 'Game Indie 3D Isometric · Căn Gác Mái Sáng Tạo Nắng Chiều',
+      style_en: 'Stylized Cozy 3D Isometric Indie Game Creator Loft',
+      name_vi: 'Căn Phòng Gác Mái Ấm Áp & Góc Sáng Tạo Indie 3D',
+      name_en: 'Cozy 3D Isometric Golden-Hour Creator Attic & Rooftop',
+      piece_title: '"Nocturne" — Purrple Cat (CC-BY 4.0 · Cozy Attic Piano Lo-Fi)',
+      artist: 'Purrple Cat',
+      license: 'CC-BY 4.0',
+      duration_sec: 145.50,
+      duration_str: '02:26',
+      sound_vi: 'Cozy Attic Piano Lo-Fi Hoàng Hôn (Purrple Cat) · Thác bàn êm',
+      sound_en: 'Golden-Hour Creator Loft Piano Lo-Fi ("Nocturne" · Purrple Cat)',
+      emotion_vi: 'Ấm cúng tập trung · Góc gác mái nắng hoàng hôn cho người làm sáng tạo',
+      emotion_en: 'Deep Cozy Flow State · Stylized 3D Indie Attic & Warm Piano Beat',
+      inspiration: '6-Scene Unpacking/Kind-Words 3D Creator Loft × Purrple Cat "Nocturne"',
+      unlock_mode: 'shop_either',
+      price_points: 180,
+      price_social: 60,
+      rarity: 'SSR',
+      accent: '#D4845A',
+      notes_vi: 'Phim Indie 3D 2:26 (6 góc gác mái sáng tạo) & Piano Lo-Fi chiều.',
+      notes_en: '2:26 6-scene cozy 3D isometric creator loft film & piano lo-fi.',
+      scene_cuts_sec: [0, 24.25, 48.5, 72.75, 97.0, 121.25, 145.5],
+      chapters_vi: [
+        '1. Góc bàn gỗ gác mái ngập nắng chiều, cây trầu bà & tách cà phê bốc khói',
+        '2. Bệ cửa sổ nệm nhung ấm & chuông đồng xoay chậm trước mây hồng',
+        '3. Ban công sân thượng trồng thảo mộc & dây đèn vàng lung linh',
+        '4. Góc nghe nhạc ampli đèn chân không ấm & đèn lava trôi chậm',
+        '5. Giá vẽ gỗ bên cửa ban công Pháp & rèm mỏng thở theo gió chiều',
+        '6. Góc giếng trời thác nước nhỏ để bàn & đèn đá muối hổ phách'
+      ]
+    },
+    {
+      code: 'THM-CHILL-16',
+      id: 'chill_v2_autumn_maple_stream',
+      slug: 'thm_18_realistic_autumn_maple_stream',
+      volume: 2,
+      medium_tag: 'realistic',
+      series: 'vol2_cinema',
+      series_vi: 'Vol.2 · Điện Ảnh Thực Tế 8K & Sinh Thái',
+      series_en: 'Vol.2 · Photorealistic 8K Nature & Solarpunk Cinema',
+      style_vi: 'Điện Ảnh Phim 35mm · Rừng Phong Đỏ Kyoto & Suối Đá Rêu',
+      style_en: '35mm Kodak Cinema: Crimson Kyoto Autumn Maple Sanctuary',
+      name_vi: 'Rừng Phong Đỏ Kyoto Mùa Thu & Suối Đá Rêu Tĩnh Lặng',
+      name_en: '35mm Autumn Cinema: Crimson Maple Stream & Forest Hot-Spring',
+      piece_title: '"Manor" — Kevin MacLeod (CC-BY 4.0 · Autumn Woodwind & Harp)',
+      artist: 'Kevin MacLeod',
+      license: 'CC-BY 4.0',
+      duration_sec: 148.50,
+      duration_str: '02:29',
+      sound_vi: 'Hòa Tấu Gỗ Mộc & Đàn Hạc Thu (Kevin MacLeod) · Suối lá phong êm',
+      sound_en: 'Contemplative Autumn Woodwind & Harp ("Manor" · Kevin MacLeod)',
+      emotion_vi: 'Trầm mặc vượt thời gian · Sắc đỏ lá phong Kyoto phản chiếu suối thu',
+      emotion_en: 'Timeless 35mm Autumn Stillness · Crimson Momiji & Forest Stream',
+      inspiration: '6-Scene 35mm Kodak Kyoto Autumn Maple & Onsen × "Manor"',
+      unlock_mode: 'achievement',
+      price_points: 0,
+      price_social: 0,
+      min_earned_points: 1056,
+      min_rank_cell: 'c-adv',
+      achievement_rule: 'rank:c-adv',
+      rarity: 'Mythic',
+      accent: '#C84B31',
+      notes_vi: 'Cột mốc #03 (c-adv): phim 35mm 2:29 (6 cảnh thu Kyoto) & hạc mộc.',
+      notes_en: 'Milestone #03 (c-adv): 2:29 6-scene 35mm Kyoto autumn maple film.',
+      scene_cuts_sec: [0, 24.75, 49.5, 74.25, 99.0, 123.75, 148.5],
+      chapters_vi: [
+        '1. Suối đá rêu trong vắt & lá phong đỏ trôi dưới nắng thu vàng',
+        '2. Cầu gỗ mộc cong nhẹ soi bóng hồ thu đỏ rực lá phong rơi',
+        '3. Hồ suối khoáng đá tự nhiên bốc khói ấm giữa rừng phong đỏ',
+        '4. Lối đá phủ rêu xuyên rừng trúc xanh & lá phong nắng mật',
+        '5. Hiên trà gỗ ấm gang bốc khói ngắm thảm lá thu vàng đỏ',
+        '6. Mặt hồ núi phẳng lặng như gương đón chiếc lá phong chạm nước'
+      ]
     }
   ];
 
@@ -280,16 +683,33 @@
     THEMES[tInit].engine = 'omniflash-1.2-1080p';
   }
 
+  var _inHubCatalog = (function () {
+    try {
+      var cs = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) ? String(document.currentScript.src) : '';
+      if (cs.indexOf('pack-06-chill-themes') !== -1) return true;
+      var lp = (typeof location !== 'undefined' && location.pathname) ? String(location.pathname) : '';
+      if (lp.indexOf('chill_themes_studio') !== -1) return true;
+    } catch (e) {}
+    return false;
+  })();
+
+  var VOL_KEY = 'gobita_chill_vol_v1';
+  var _initVol = 0.78;
+  try {
+    var _sv = parseFloat(localStorage.getItem(VOL_KEY) || '');
+    if (_sv >= 0.05 && _sv <= 1) _initVol = _sv;
+  } catch (e) {}
+
   var st = {
     themeId: 'nocturne_aurora_cabin',
     playing: false,
     ducked: false,
     harmonicOn: false,
     useNativeVideoAudio: true,
-    volume: 0.78,
+    volume: _initVol,
     videoEl: null,
-    videoBasePath: './materials/chill-themes/video/',
-    webpBasePath: './materials/chill-themes/webp/',
+    videoBasePath: _inHubCatalog ? '../catalog/pack-06-chill-themes/video/' : './materials/chill-themes/video/',
+    webpBasePath: _inHubCatalog ? '../catalog/pack-06-chill-themes/webp/' : './materials/chill-themes/webp/',
     videoReady: false,
     audioCtx: null,
     masterGain: null,
@@ -882,16 +1302,29 @@
       try { vid.load(); } catch (e) {}
     }
     var shouldMute = (!st.playing) || st.ducked || (!st.useNativeVideoAudio);
-    vid.muted = shouldMute;
-    vid.volume = shouldMute ? 0 : st.volume;
+    if (shouldMute) {
+      vid.muted = true;
+      vid.volume = 0;
+    } else {
+      vid.defaultMuted = false;
+      try { vid.removeAttribute('muted'); } catch (e0) {}
+      vid.muted = false;
+      vid.volume = st.volume;
+    }
     if (prefersReducedMotion() || st.ducked || document.hidden) {
       try { vid.pause(); } catch (e) {}
     } else {
       var p = vid.play();
       if (p && typeof p.catch === 'function') {
         p.catch(function () {
-          // If browser blocks unmuted play without gesture, fall back to muted visual loop
+          // If browser blocks unmuted play without gesture, fall back to muted visual loop AND sync UI state honestly
           vid.muted = true;
+          vid.volume = 0;
+          if (st.playing && !shouldMute) {
+            st.playing = false;
+            teardownAudioGraph();
+            emit();
+          }
           try { vid.play().catch(function () {}); } catch (e2) {}
         });
       }
@@ -902,28 +1335,34 @@
     opts = opts || {};
     if (opts.videoBasePath) st.videoBasePath = opts.videoBasePath;
     if (opts.webpBasePath) st.webpBasePath = opts.webpBasePath;
+    var sameNode = (st.videoEl === videoEl);
     st.videoEl = videoEl;
     if (!videoEl) return;
     videoEl.loop = true;
     videoEl.playsInline = true;
     videoEl.setAttribute('playsinline', '');
     videoEl.setAttribute('webkit-playsinline', '');
-    videoEl.muted = true;
-    videoEl.volume = 0;
-    videoEl.addEventListener('loadeddata', function () {
-      st.videoReady = true;
-      if (!prefersReducedMotion()) {
-        videoEl.style.opacity = '1';
-      }
-      emit();
-    });
-    videoEl.addEventListener('playing', function () {
-      st.videoReady = true;
-      if (!prefersReducedMotion()) {
-        videoEl.style.opacity = '1';
-      }
-    });
-    syncVideoElement(true);
+    if (!st.playing || st.ducked) {
+      videoEl.muted = true;
+      videoEl.volume = 0;
+    }
+    if (!videoEl._gbChillBound) {
+      videoEl._gbChillBound = true;
+      videoEl.addEventListener('loadeddata', function () {
+        st.videoReady = true;
+        if (!prefersReducedMotion()) {
+          videoEl.style.opacity = '1';
+        }
+        emit();
+      });
+      videoEl.addEventListener('playing', function () {
+        st.videoReady = true;
+        if (!prefersReducedMotion()) {
+          videoEl.style.opacity = '1';
+        }
+      });
+    }
+    syncVideoElement(!sameNode);
   }
 
   function attachCanvas(canvasEl) {
@@ -1038,6 +1477,9 @@
 
   function setVolume(v) {
     st.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    try {
+      if (st.volume >= 0.05) localStorage.setItem(VOL_KEY, String(st.volume));
+    } catch (e) {}
     if (st.videoEl && st.playing && !st.ducked && st.useNativeVideoAudio) {
       st.videoEl.volume = st.volume;
     }
@@ -1133,7 +1575,7 @@
   function getState() {
     var th = getTheme(st.themeId);
     return {
-      version: '6.0.0',
+      version: '6.1.0',
       themeId: st.themeId,
       theme: th,
       chapter: getCurrentChapter(),
@@ -1158,7 +1600,7 @@
     }
   });
 
-  /* ---------------- FOCUS POMODORO (25 / 50 MIN) & #/SPACE SANCTUARY DOCK (T-640 · Q223 = A) ---------------- */
+  /* ---------------- FOCUS POMODORO (25 / 50 MIN) & #/SPACE 16-SUITE SANCTUARY DOCK (T-640 + T-642 · Q223=A & Q225-Q227=A) ---------------- */
   var POMO_KEY = 'gobita_pomo_day_v1';
   var pomo = {
     minutes: 25,
@@ -1288,7 +1730,7 @@
     var h = React.createElement;
     var en = !!ctx.en;
     var spBg = String(ctx.spBg || 'linen');
-    var isChillBg = /^THM-CHILL-0[1-6]$/.test(spBg);
+    var isChillBg = /^THM-CHILL-(0[1-9]|1[0-6])$/.test(spBg);
     var curTh = isChillBg ? getTheme(spBg) : getTheme(st.themeId || 'THM-CHILL-01');
     if (isChillBg && st.themeId !== curTh.id) {
       st.themeId = curTh.id;
@@ -1306,7 +1748,17 @@
       'THM-CHILL-03': '03 · Mưa Đêm',
       'THM-CHILL-04': '04 · Sơn Tự',
       'THM-CHILL-05': '05 · Phố Hội',
-      'THM-CHILL-06': '06 · Tàu Biển'
+      'THM-CHILL-06': '06 · Tàu Biển',
+      'THM-CHILL-07': '07 · Chibi Mây',
+      'THM-CHILL-08': '08 · Pha Lê UE5',
+      'THM-CHILL-09': '09 · Cảng Pixel',
+      'THM-CHILL-10': '10 · Tây Bắc 8K',
+      'THM-CHILL-11': '11 · Anh Đào',
+      'THM-CHILL-12': '12 · Đại Dương',
+      'THM-CHILL-13': '13 · Solarpunk',
+      'THM-CHILL-14': '14 · Màu Nước',
+      'THM-CHILL-15': '15 · Gác Mái 3D',
+      'THM-CHILL-16': '16 · Thu Kyoto'
     };
     var shortNamesEn = {
       'THM-CHILL-01': '01 · Aurora',
@@ -1314,7 +1766,17 @@
       'THM-CHILL-03': '03 · Rain Bokeh',
       'THM-CHILL-04': '04 · Zen Cloud',
       'THM-CHILL-05': '05 · Hoi An',
-      'THM-CHILL-06': '06 · Sea-Train'
+      'THM-CHILL-06': '06 · Sea-Train',
+      'THM-CHILL-07': '07 · Chibi Bakery',
+      'THM-CHILL-08': '08 · UE5 Falls',
+      'THM-CHILL-09': '09 · Pixel Harbor',
+      'THM-CHILL-10': '10 · Terraces 8K',
+      'THM-CHILL-11': '11 · Sakura',
+      'THM-CHILL-12': '12 · Deep Ocean',
+      'THM-CHILL-13': '13 · Solarpunk',
+      'THM-CHILL-14': '14 · Watercolor',
+      'THM-CHILL-15': '15 · 3D Loft',
+      'THM-CHILL-16': '16 · Kyoto 35mm'
     };
 
     var chipStyle = function (active, locked) {
@@ -1329,6 +1791,10 @@
       };
     };
 
+    var totalScenes = Math.max(1, (curTh.chapters_vi || []).length);
+    var sceneIndices = [];
+    for (var sIdx = 0; sIdx < totalScenes; sIdx++) sceneIndices.push(sIdx);
+
     return h('div', {
       'data-sp': 'chill-bar',
       className: 'gb-sp-below',
@@ -1339,7 +1805,7 @@
         boxShadow: '0 2px 10px rgba(58,44,34,.06)'
       }
     },
-      // Left: Chill Sanctuary Multi-Scene Film & Felt-Warm Music Picker
+      // Left: Chill Sanctuary 16-Suite Multi-Scene Film & Felt-Warm Music Picker
       h('div', {
         'data-sp': 'chill-picker',
         style: { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }
@@ -1347,12 +1813,12 @@
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
           h('div', { style: { minWidth: 0, flex: 1 } },
             h('div', { style: { fontSize: '10.5px', fontWeight: 800, letterSpacing: '.09em', textTransform: 'uppercase', color: '#8F3D18' } },
-              en ? 'Chill Sanctuary · 6 Multi-Scene Films' : 'Không gian Chill · 6 Phim đa cảnh & Nhạc êm'
+              en ? ('Chill Sanctuary · ' + THEMES.length + ' Multi-Scene Films') : ('Không gian Chill · ' + THEMES.length + ' Phim đa cảnh & Nhạc êm')
             ),
             h('div', { style: { fontSize: '11.5px', fontWeight: 700, color: '#6B5044', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
               isChillBg
                 ? ((en ? curTh.name_en : curTh.name_vi) + ' · ' + curTh.duration_str)
-                : (en ? 'Pick a living film backdrop (audio starts muted until you tap)' : 'Chọn phim nền chuyển động 8 cảnh (mặc định tắt tiếng tới khi bạn bấm)')
+                : (en ? 'Pick a living film backdrop (audio starts muted until you tap)' : 'Chọn phim nền chuyển động đa cảnh (mặc định tắt tiếng tới khi bạn bấm)')
             )
           ),
           h('button', {
@@ -1380,7 +1846,7 @@
             ? (en ? 'Music ON · Mute' : 'Nhạc đang bật · Tắt tiếng')
             : (en ? 'Play Chill Music' : 'Bật nhạc Chill'))
         ),
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', overflowX: 'auto', maxWidth: '100%', paddingBottom: '2px' } },
           h('button', {
             type: 'button',
             'data-chill-pick': 'linen',
@@ -1395,6 +1861,7 @@
             var owned = typeof ctx.isOwned === 'function' ? !!ctx.isOwned(th.code) : (th.unlock_mode === 'free');
             var active = spBg === th.code;
             var shortLbl = en ? (shortNamesEn[th.code] || th.code) : (shortNamesVi[th.code] || th.code);
+            var rankTag = th.min_rank_cell === 'c-adv' ? ' (#03)' : ' (#02)';
             return h('button', {
               key: th.code,
               type: 'button',
@@ -1418,7 +1885,7 @@
                 loading: 'lazy',
                 style: { width: '22px', height: '14px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }
               }),
-              h('span', null, shortLbl + (owned ? '' : (th.unlock_mode === 'achievement' ? ' (#02)' : ' · Shop')))
+              h('span', null, shortLbl + (owned ? '' : (th.unlock_mode === 'achievement' ? rankTag : ' · Shop')))
             );
           })
         ),
@@ -1426,8 +1893,8 @@
           'data-chill': 'chapters',
           style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', paddingTop: '2px' }
         },
-          h('span', { style: { fontSize: '10.5px', fontWeight: 800, color: '#6F6152', marginRight: '2px' } }, en ? '8 Scenes:' : '8 Cảnh:'),
-          [0, 1, 2, 3, 4, 5, 6, 7].map(function (idx) {
+          h('span', { style: { fontSize: '10.5px', fontWeight: 800, color: '#6F6152', marginRight: '2px' } }, totalScenes + (en ? ' Scenes:' : ' Cảnh:')),
+          sceneIndices.map(function (idx) {
             var isCur = chap.index === idx;
             return h('button', {
               key: 'sc-' + idx,
@@ -1528,8 +1995,107 @@
     );
   }
 
+  function renderStageAudioBtn(React, ctx) {
+    if (!React) return null;
+    var h = React.createElement;
+    var en = !!(ctx && ctx.en);
+    var code = String((ctx && ctx.spBg) || st.themeId || 'THM-CHILL-01');
+    var playing = !!(st.playing && !st.ducked);
+    var fM = "'Montserrat',Arial,sans-serif";
+    return h('button', {
+      key: 'chill-stage-audio-btn',
+      type: 'button',
+      'data-chill': 'stage-audio-toggle',
+      'data-chill-playing': playing ? '1' : '0',
+      className: 'gb-sp-no-shot gb-m-tap',
+      title: playing
+        ? (en ? 'Mute background video sound' : 'Tắt tiếng nhạc của video nền')
+        : (en ? 'Unmute background video sound' : 'Bật tiếng nhạc của video nền'),
+      onMouseDown: function (e) { if (e && e.stopPropagation) e.stopPropagation(); },
+      onClick: function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        toggleAudio(code);
+      },
+      style: {
+        position: 'absolute', right: '14px', bottom: '14px', zIndex: 45,
+        display: 'inline-flex', alignItems: 'center', gap: '6px',
+        padding: '7px 14px', minHeight: '36px', borderRadius: '999px',
+        border: playing ? '1px solid #D8B36A' : '1.5px solid #F97300',
+        background: playing ? '#3A2C22' : '#FFFDF9',
+        color: playing ? '#F2CE73' : '#3A2C22',
+        fontFamily: fM, fontSize: '11.5px', fontWeight: 800,
+        cursor: 'pointer', whiteSpace: 'nowrap', boxShadow: '0 4px 12px rgba(58,44,34,.18)'
+      }
+    },
+      h('i', { className: 'gb-ico gb-ico-audio', 'aria-hidden': 'true' }),
+      h('span', null, playing ? (en ? 'Sound ON · Mute' : 'Tiếng nền: Bật · Tắt') : (en ? 'Unmute video' : 'Bật tiếng nền'))
+    );
+  }
+
+  function renderControlsAudioBar(React, ctx) {
+    if (!React) return null;
+    var h = React.createElement;
+    var en = !!(ctx && ctx.en);
+    var code = String((ctx && ctx.spBg) || st.themeId || 'THM-CHILL-01');
+    var playing = !!(st.playing && !st.ducked);
+    var curVol = Number(st.volume) || 0.78;
+    var fM = "'Montserrat',Arial,sans-serif";
+    var vols = [[0.4, '40%'], [0.78, '80%'], [1, '100%']];
+    return h('div', {
+      key: 'chill-controls-audio-wrap',
+      'data-chill': 'controls-audio-bar',
+      style: { display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }
+    },
+      h('button', {
+        type: 'button',
+        'data-chill': 'controls-audio-toggle',
+        'data-chill-playing': playing ? '1' : '0',
+        className: 'gb-m-tap',
+        onClick: function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          toggleAudio(code);
+        },
+        style: {
+          display: 'inline-flex', alignItems: 'center', gap: '6px',
+          padding: '6px 13px', minHeight: '34px', borderRadius: '999px',
+          border: playing ? 'none' : '1.5px solid #F97300',
+          background: playing ? '#F97300' : '#FFFDF9',
+          color: playing ? '#FFFFFF' : '#3A2C22',
+          fontFamily: fM, fontSize: '11.5px', fontWeight: 800,
+          cursor: 'pointer', whiteSpace: 'nowrap', boxSizing: 'border-box'
+        }
+      },
+        h('i', { className: 'gb-ico gb-ico-audio', 'aria-hidden': 'true' }),
+        h('span', null, playing ? (en ? 'Sound ON · Mute' : 'Tiếng nền: Đang bật · Tắt') : (en ? 'Unmute background' : 'Bật tiếng video nền'))
+      ),
+      vols.map(function (pair) {
+        var vNum = pair[0], vLbl = pair[1];
+        var vActive = playing && Math.abs(curVol - vNum) < 0.12;
+        return h('button', {
+          key: 'cvol-' + vLbl,
+          type: 'button',
+          'data-chill-vol': String(vNum),
+          className: 'gb-m-tap',
+          title: en ? ('Background volume ' + vLbl) : ('Âm lượng nhạc nền ' + vLbl),
+          onClick: function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            setVolume(vNum);
+            if (!st.playing) startAudio(code);
+          },
+          style: {
+            padding: '5px 9px', minHeight: '30px', borderRadius: '999px',
+            border: vActive ? '1px solid #3A2C22' : '1px solid #D9CDBC',
+            background: vActive ? '#EDE4D8' : '#FFFDF9',
+            color: '#3A2C22', fontFamily: fM, fontSize: '10.5px', fontWeight: 800,
+            cursor: 'pointer', whiteSpace: 'nowrap', boxSizing: 'border-box'
+          }
+        }, vLbl);
+      })
+    );
+  }
+
   window.GobitaChillEngine = {
-    VERSION: '6.0.0',
+    VERSION: '6.1.0',
     THEMES: THEMES,
     getTheme: getTheme,
     setTheme: setTheme,
@@ -1552,6 +2118,8 @@
     pomoFastFinishForTest: pomoFastFinishForTest,
     getPomoState: getPomoState,
     renderSpaceDock: renderSpaceDock,
+    renderStageAudioBtn: renderStageAudioBtn,
+    renderControlsAudioBar: renderControlsAudioBar,
     onChange: function (fn) { if (typeof fn === 'function') st.listeners.push(fn); }
   };
 })();

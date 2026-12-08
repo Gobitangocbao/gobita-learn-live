@@ -1,5 +1,6 @@
 {
-  "version": "5.0.0",
+  "version": "6.0.0",
+  "count": 16,
   "tracks": [
     {
       "code": "THM-CHILL-01",
@@ -12,7 +13,9 @@
       "source_url": "https://archive.org/details/scott-buckley-sleep",
       "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/01_scott_buckley_sleep_ccby4.mp3",
       "warmth_ratio": 6570.86,
-      "ear_fatigue_2k_5k_pct": 0.0148
+      "ear_fatigue_2k_5k_pct": 0.0148,
+      "volume": 1,
+      "approved": true
     },
     {
       "code": "THM-CHILL-02",
@@ -25,7 +28,9 @@
       "source_url": "https://archive.org/details/purrplecat-house-in-the-woods",
       "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/02_purrple_cat_silent_wood_ccby4.mp3",
       "warmth_ratio": 2743.34,
-      "ear_fatigue_2k_5k_pct": 0.0338
+      "ear_fatigue_2k_5k_pct": 0.0338,
+      "volume": 1,
+      "approved": true
     },
     {
       "code": "THM-CHILL-03",
@@ -38,7 +43,9 @@
       "source_url": "https://archive.org/details/purrplecat-house-in-the-woods",
       "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/03_purrple_cat_pitter_patter_ccby4.mp3",
       "warmth_ratio": 684.81,
-      "ear_fatigue_2k_5k_pct": 0.1277
+      "ear_fatigue_2k_5k_pct": 0.1277,
+      "volume": 1,
+      "approved": true
     },
     {
       "code": "THM-CHILL-04",
@@ -51,7 +58,9 @@
       "source_url": "https://archive.org/details/Kevin-MacLeod_The-Ambient_2014_FullAlbum",
       "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/04_kevin_macleod_peace_of_mind_ccby4.ogg",
       "warmth_ratio": 27236.44,
-      "ear_fatigue_2k_5k_pct": 0.0036
+      "ear_fatigue_2k_5k_pct": 0.0036,
+      "volume": 1,
+      "approved": true
     },
     {
       "code": "THM-CHILL-05",
@@ -64,7 +73,9 @@
       "source_url": "https://commons.wikimedia.org/wiki/File:Romance_An%C3%B3nimo_(Jeux_interdits).ogg",
       "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/05_anonymous_romance_nylon_guitar_cc0.ogg",
       "warmth_ratio": 979.93,
-      "ear_fatigue_2k_5k_pct": 0.099
+      "ear_fatigue_2k_5k_pct": 0.099,
+      "volume": 1,
+      "approved": true
     },
     {
       "code": "THM-CHILL-06",
@@ -77,7 +88,149 @@
       "source_url": "https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg",
       "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/06_erik_satie_gymnopedie_no1_pd.ogg",
       "warmth_ratio": 3270.53,
-      "ear_fatigue_2k_5k_pct": 0.0301
+      "ear_fatigue_2k_5k_pct": 0.0301,
+      "volume": 1,
+      "approved": true
+    },
+    {
+      "code": "THM-CHILL-07",
+      "volume": 2,
+      "slug": "thm_09_chibi_cloud_bakery_garden",
+      "theme_name_vi": "Tiệm Bánh Mây Chibi & Khu Vườn Trà Sữa Nắng Ấm",
+      "track_title": "Balloon",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Balloon' from Above the Clouds by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-above-the-clouds",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/07_purrplecat_balloon.mp3",
+      "warmth_ratio": 7073.02,
+      "ear_fatigue_2k_5k_pct": 0.0129
+    },
+    {
+      "code": "THM-CHILL-08",
+      "volume": 2,
+      "slug": "thm_10_ue5_floating_crystal_falls",
+      "theme_name_vi": "Thung Lũng Pha Lê Phép Thuật & Thác Nước Lơ Lửng",
+      "track_title": "Northern Glade",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Northern Glade' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Magic-Scout-A-Calm-Experience_2018_FullAlbum",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/08_kevinmacleod_northern_glade.mp3",
+      "warmth_ratio": 82040.52,
+      "ear_fatigue_2k_5k_pct": 0.0007
+    },
+    {
+      "code": "THM-CHILL-09",
+      "volume": 2,
+      "slug": "thm_11_hd2d_pixel_sunset_harbor",
+      "theme_name_vi": "Thị Trấn Cảng Hồng Hoàng Hôn 16-Bit HD-2D",
+      "track_title": "Wish You Were Here",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Wish You Were Here' from City Nights by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-city-nights",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/09_purrplecat_wish_you_were_here.mp3",
+      "warmth_ratio": 1405.78,
+      "ear_fatigue_2k_5k_pct": 0.0605
+    },
+    {
+      "code": "THM-CHILL-10",
+      "volume": 2,
+      "slug": "thm_12_realistic_vietnam_golden_terraces",
+      "theme_name_vi": "Sớm Mai Ruộng Bậc Thang Tây Bắc & Nắng Vàng Sương Núi",
+      "track_title": "Relaxing Piano Music",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Relaxing Piano Music' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Mesmerize_2016_FullAlbum",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/10_kevinmacleod_relaxing_piano.mp3",
+      "warmth_ratio": 80071.88,
+      "ear_fatigue_2k_5k_pct": 0.001
+    },
+    {
+      "code": "THM-CHILL-11",
+      "volume": 2,
+      "slug": "thm_13_anime_sakura_spring_breeze",
+      "theme_name_vi": "Mùa Hoa Anh Đào Nắng Xuân & Con Dốc Nhỏ Ven Đồi",
+      "track_title": "Clair de Lune (Felt-Warm Spring Master)",
+      "artist": "Claude Debussy (Classical Archive)",
+      "license": "Public Domain",
+      "attribution": "Claude Debussy 'Clair de Lune (Suite bergamasque, L. 75)' — Public Domain",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/11_debussy_clair_de_lune.ogg",
+      "warmth_ratio": 1378.87,
+      "ear_fatigue_2k_5k_pct": 0.0667
+    },
+    {
+      "code": "THM-CHILL-12",
+      "volume": 2,
+      "slug": "thm_14_realistic_bioluminescent_abyss",
+      "theme_name_vi": "Đại Dương Phát Quang Sinh Học & Vũ Điệu Sứa Pha Lê",
+      "track_title": "Fluidscape",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Fluidscape' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Fluidscape",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/12_kevinmacleod_fluidscape.mp3",
+      "warmth_ratio": 94082.5,
+      "ear_fatigue_2k_5k_pct": 0.0011
+    },
+    {
+      "code": "THM-CHILL-13",
+      "volume": 2,
+      "slug": "thm_15_solarpunk_botanical_conservatory",
+      "theme_name_vi": "Vườn Sinh Thái Tương Lai Solarpunk & Vòm Kính Xanh",
+      "track_title": "Stars In Her Skies",
+      "artist": "Scott Buckley",
+      "license": "CC-BY 4.0",
+      "attribution": "'Stars In Her Skies' by Scott Buckley (scottbuckley.com.au) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/scott-buckley",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/13_scottbuckley_stars_in_her_skies.mp3",
+      "warmth_ratio": 940.63,
+      "ear_fatigue_2k_5k_pct": 0.1005
+    },
+    {
+      "code": "THM-CHILL-14",
+      "volume": 2,
+      "slug": "thm_16_watercolor_mediterranean_cove",
+      "theme_name_vi": "Vịnh Biển Địa Trung Hải Màu Nước & Nắng Chiều Vàng",
+      "track_title": "Cottages",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Cottages' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Magic-Scout-A-Calm-Experience_2018_FullAlbum",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/14_kevinmacleod_cottages.mp3",
+      "warmth_ratio": 6650562.35,
+      "ear_fatigue_2k_5k_pct": 0.0
+    },
+    {
+      "code": "THM-CHILL-15",
+      "volume": 2,
+      "slug": "thm_17_isometric_lofi_creator_loft",
+      "theme_name_vi": "Căn Phòng Gác Mái Ấm Áp & Góc Sáng Tạo Indie 3D",
+      "track_title": "Nocturne",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Nocturne' from Above the Clouds by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-above-the-clouds",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/15_purrplecat_nocturne.mp3",
+      "warmth_ratio": 1746.27,
+      "ear_fatigue_2k_5k_pct": 0.0536
+    },
+    {
+      "code": "THM-CHILL-16",
+      "volume": 2,
+      "slug": "thm_18_realistic_autumn_maple_stream",
+      "theme_name_vi": "Rừng Phong Đỏ Kyoto Mùa Thu & Suối Đá Rêu Tĩnh Lặng",
+      "track_title": "Manor",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Manor' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Magic-Scout-A-Calm-Experience_2018_FullAlbum",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/16_kevinmacleod_manor.mp3",
+      "warmth_ratio": 24928.24,
+      "ear_fatigue_2k_5k_pct": 0.0037
     }
   ]
 }
