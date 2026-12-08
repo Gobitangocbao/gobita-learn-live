@@ -1,0 +1,83 @@
+{
+  "version": "5.0.0",
+  "tracks": [
+    {
+      "code": "THM-CHILL-01",
+      "slug": "thm_02_aurora_woodland_cabin",
+      "theme_name_vi": "Bản Giao Hưởng Cực Quang & Rừng Tuyết Ấm",
+      "track_title": "Sleep",
+      "artist": "Scott Buckley",
+      "license": "CC-BY 4.0",
+      "attribution": "'Sleep' by Scott Buckley (scottbuckley.com.au) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/scott-buckley-sleep",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/01_scott_buckley_sleep_ccby4.mp3",
+      "warmth_ratio": 6570.86,
+      "ear_fatigue_2k_5k_pct": 0.0148
+    },
+    {
+      "code": "THM-CHILL-02",
+      "slug": "thm_03_milky_way_mirror_cove",
+      "theme_name_vi": "Giấc Mơ Hạt Vuông & Bầu Trời Sao Tuổi Thơ",
+      "track_title": "Silent Wood",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Silent Wood' from House in the Woods by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-house-in-the-woods",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/02_purrple_cat_silent_wood_ccby4.mp3",
+      "warmth_ratio": 2743.34,
+      "ear_fatigue_2k_5k_pct": 0.0338
+    },
+    {
+      "code": "THM-CHILL-03",
+      "slug": "thm_05_midnight_rain_bokeh_window",
+      "theme_name_vi": "Khuôn Cửa Mưa Đêm & Phố Đèn Nhòe Bokeh",
+      "track_title": "Pitter Patter",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Pitter Patter' from House in the Woods by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-house-in-the-woods",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/03_purrple_cat_pitter_patter_ccby4.mp3",
+      "warmth_ratio": 684.81,
+      "ear_fatigue_2k_5k_pct": 0.1277
+    },
+    {
+      "code": "THM-CHILL-04",
+      "slug": "thm_06_starry_mountain_sanctuary",
+      "theme_name_vi": "Sơn Tự Trăng Thanh & Biển Mây Cổ Độ",
+      "track_title": "Peace of Mind",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Peace of Mind' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_The-Ambient_2014_FullAlbum",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/04_kevin_macleod_peace_of_mind_ccby4.ogg",
+      "warmth_ratio": 27236.44,
+      "ear_fatigue_2k_5k_pct": 0.0036
+    },
+    {
+      "code": "THM-CHILL-05",
+      "slug": "thm_07_poetic_hoian_moonlit_mist",
+      "theme_name_vi": "Đêm Trăng Phố Hội, Sông Hoài & Mái Ngói Rêu",
+      "track_title": "Romance d'Amour (Fingerstyle Nylon Guitar)",
+      "artist": "Classical Nylon Guitar (CC0 Archive)",
+      "license": "CC0 1.0",
+      "attribution": "'Romance Anónimo (Jeux interdits)' classical nylon guitar recording — CC0 1.0 Public Domain",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Romance_An%C3%B3nimo_(Jeux_interdits).ogg",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/05_anonymous_romance_nylon_guitar_cc0.ogg",
+      "warmth_ratio": 979.93,
+      "ear_fatigue_2k_5k_pct": 0.099
+    },
+    {
+      "code": "THM-CHILL-06",
+      "slug": "thm_08_twilight_seatrain_fireflies",
+      "theme_name_vi": "Chuyến Tàu Chạng Vạng, Biển Gương & Đom Đóm",
+      "track_title": "Gymnopédie No. 1 (Felt-Warm Sanctuary Master)",
+      "artist": "Erik Satie (perf. Robin Alciatore)",
+      "license": "Public Domain",
+      "attribution": "Erik Satie 'Gymnopédie No. 1 (Lent et douloureux)', piano performance by Robin Alciatore — Public Domain",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg",
+      "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/06_erik_satie_gymnopedie_no1_pd.ogg",
+      "warmth_ratio": 3270.53,
+      "ear_fatigue_2k_5k_pct": 0.0301
+    }
+  ]
+}

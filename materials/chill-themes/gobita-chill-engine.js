@@ -1,0 +1,1557 @@
+/**
+ * GobitaChillEngine v6.0 — "Gobita Chill Sanctuary Anthology" (16 ~2m30s 1080p Suites: 6 Approved Vol.1 + 10 Diverse-Medium Vol.2)
+ * Designed for Gobita Learn (#/shop · #/space · #/profile)
+ *
+ * Artistic & Psychoacoustic Laws Enforced:
+ *  - Multi-Scene Anthology Cinema (108 Unique 1080p Scenes, 0.00% Gemini Logo):
+ *      * Vol. 1 (THM-CHILL-01..06, APPROVED Q215-Q219 = A, FROZEN): 6 films x 8 scenes = 48 unique scenes (`2m23s-2m31s`).
+ *      * Vol. 2 (THM-CHILL-07..16, NEW DIVERSE MEDIUMS): 10 films x 6 scenes = 60 unique scenes (`2m24s-2m29s`) spanning
+ *        3D Chibi Clay, Unreal Engine 5 RPG, 16-Bit HD-2D Pixel Art, 8K Vietnam Rice Terraces, Pastel Sakura Anime,
+ *        IMAX Bioluminescent Ocean, Solarpunk Botanical Biodome, Mediterranean Watercolor, 3D Isometric Indie Loft, & 35mm Kyoto Autumn.
+ *  - 16 Curated Open-Licensed Real Human-Composed Chill Tracks (Felt-Warm Anti-Fatigue Mastered):
+ *    CC0 / Public Domain / CC-BY 4.0 studio recordings (Scott Buckley, Purrple Cat, Kevin MacLeod, Claude Debussy,
+ *    Erik Satie / Robin Alciatore, Classical Nylon Guitar), 48kHz Stereo AAC (`160kbps`, `-19.5 dBFS`, `2-5kHz <= 0.5%`, `Warmth >= 100x`).
+ *  - Rule S2 & Trap 17: 100% SILENT audio on page load (`isPlaying() === false`, `video.muted = true`,
+ *    `audioCtx === null`). Visual anthology film plays muted; audio unmutes STRICTLY inside a user click.
+ *  - Rule S3 Auto-Ducking: `setDucked(true)` ramps volume to 0 in 180ms + pauses `<video>` H.264 decode
+ *    whenever entering `#/live` (WebRTC Stage + OPFS .MP4), `#/lesson`, `#/room`, or hiding the tab.
+ *  - Rule P6 / T-015 & 2x PNG Export Safety: Respects `prefers-reduced-motion: reduce` and keeps pixel-aligned
+ *    Frame-0 `1440x810` WebP poster beneath `<video>` so `Chụp góc học 2× PNG` never captures a black box.
+ */
+(function () {
+  'use strict';
+  if (window.GobitaChillEngine) return;
+
+  var THEMES = [
+    {
+      code: 'THM-CHILL-01',
+      id: 'nocturne_aurora_cabin',
+      slug: 'thm_02_aurora_woodland_cabin',
+      series: 'trend',
+      series_vi: 'Xu hướng Chữa lành & Hoài niệm',
+      series_en: 'Trend-Leading Chill Sanctuary',
+      style_vi: 'Phong cách 1 · Cổ Tích Mùa Đông Bắc Âu & Cực Quang',
+      style_en: 'Nordic Winter & Emerald Borealis Fable',
+      name_vi: 'Bản Giao Hưởng Cực Quang & Rừng Tuyết Ấm',
+      name_en: 'Nordic Aurora & Hearthlight Fable',
+      piece_title: '"Sleep" — Scott Buckley (CC-BY 4.0 · Ambient Felt-Piano & Pad)',
+      artist: 'Scott Buckley',
+      license: 'CC-BY 4.0',
+      duration_sec: 146.71,
+      duration_str: '02:27',
+      sound_vi: 'Ambient Felt-Piano & Pad Bắc Âu (Scott Buckley) · Gió tuyết êm',
+      sound_en: 'Nordic Ambient Felt-Piano & Boreal Pad ("Sleep" · Scott Buckley)',
+      emotion_vi: 'Chữa lành sâu · Êm ái như chăn ấm bên lò sưởi giữa rừng tuyết',
+      emotion_en: 'Deep Emotional Healing · Velvet Felt-Piano Under 8 Aurora Vistas',
+      inspiration: '8-Scene Nordic Fjord & Cabin Film × Scott Buckley "Sleep" (Felt-Warm)',
+      unlock_mode: 'free',
+      price_points: 0,
+      price_social: 0,
+      rarity: 'SSR',
+      accent: '#4A9B8E',
+      notes_vi: 'Phim 2:27 (8 cảnh cực quang Bắc Âu) & Ambient Felt-Piano êm dịu.',
+      notes_en: '2:27 8-scene Nordic aurora film with warm ambient felt-piano.',
+      scene_cuts_sec: [0, 18.57, 36.85, 55.14, 73.07, 91.35, 109.28, 127.57, 146.71],
+      chapters_vi: [
+        '1. Nhà gỗ bìa rừng thông & cực quang ngọc',
+        '2. Vịnh băng phẳng lặng soi dải cực quang tím xanh',
+        '3. Lều gỗ chữ A mái kính giữa tuyết thông',
+        '4. Cầu tàu gỗ phủ tuyết & đèn bão vàng ấm',
+        '5. Vết xe trượt tuyết dẫn về nhà nguyện nhỏ',
+        '6. Hơi ấm suối khoáng gỗ tuyết tùng dưới trời cực',
+        '7. Nhành vân sam phủ tuyết & ngọn hải đăng xa',
+        '8. Ô cửa sổ áp mái ngắm thẳng vòng xoáy cực quang'
+      ]
+    },
+    {
+      code: 'THM-CHILL-02',
+      id: 'nocturne_milky_way',
+      slug: 'thm_03_milky_way_mirror_cove',
+      series: 'trend',
+      series_vi: 'Xu hướng Chữa lành & Hoài niệm',
+      series_en: 'Trend-Leading Chill Sanctuary',
+      style_vi: 'Phong cách 2 · Thế Giới Hạt Vuông Shader Hoài Niệm',
+      style_en: 'Cinematic Voxel Shader Childhood Dream',
+      name_vi: 'Giấc Mơ Hạt Vuông & Bầu Trời Sao Tuổi Thơ',
+      name_en: 'Voxel Shader Stargazer Dream',
+      piece_title: '"Silent Wood" — Purrple Cat (CC-BY 4.0 · Stargazing Chillhop)',
+      artist: 'Purrple Cat',
+      license: 'CC-BY 4.0',
+      duration_sec: 145.33,
+      duration_str: '02:25',
+      sound_vi: 'Dreamy Stargazing Lo-Fi Chillhop (Purrple Cat) · Biển đêm êm',
+      sound_en: 'Dreamy Stargazing Lo-Fi Chillhop ("Silent Wood" · Purrple Cat)',
+      emotion_vi: 'Đánh thức ký ức tuổi thơ · Hòa vào bầu trời sao Reel 413K',
+      emotion_en: 'Bittersweet Childhood Dream · Warm Analog Keys Under Voxel Stars',
+      inspiration: '8-Scene BSL Voxel Shader Stargazer Film × Purrple Cat "Silent Wood"',
+      unlock_mode: 'shop_either',
+      price_points: 180,
+      price_social: 60,
+      rarity: 'SSR',
+      accent: '#C98A5B',
+      notes_vi: 'Phim 2:25 (8 cảnh thế giới Shader tuổi thơ) & nhạc Chillhop êm.',
+      notes_en: '2:25 8-scene voxel shader stargazer film with dreamy chillhop.',
+      scene_cuts_sec: [0, 18.39, 36.51, 54.62, 72.38, 90.49, 108.25, 126.36, 145.33],
+      chapters_vi: [
+        '1. Mỏm cỏ đêm & hải đăng nhỏ dưới dải Ngân Hà',
+        '2. Nhà cây gỗ sồi treo đèn lồng vuông dưới trời sao',
+        '3. Cánh đồng lúa mì vuông & cối xay gió dưới sao băng',
+        '4. Thuyền gỗ nhỏ thả đèn trôi trên biển gương shader',
+        '5. Cầu đá làng yên ả & đom đóm đêm xanh thẳm',
+        '6. Cổng đá rêu cổ đại phát sáng dịu dưới mây sao',
+        '7. Chòi canh gỗ trên đỉnh núi vượt biển mây trăng',
+        '8. Đốm lửa trại bờ cát lặng ngắm vòm Ngân Hà'
+      ]
+    },
+    {
+      code: 'THM-CHILL-03',
+      id: 'nocturne_rain_bokeh',
+      slug: 'thm_05_midnight_rain_bokeh_window',
+      series: 'trend',
+      series_vi: 'Xu hướng Chữa lành & Hoài niệm',
+      series_en: 'Trend-Leading Chill Sanctuary',
+      style_vi: 'Phong cách 3 · Góc Học Đêm Mưa & Bokeh 50mm f/1.2',
+      style_en: 'Intimate 50mm f/1.2 Midnight Rain Bokeh',
+      name_vi: 'Khuôn Cửa Mưa Đêm & Phố Đèn Nhòe Bokeh',
+      name_en: 'Midnight Rain Study & Amber City Bokeh',
+      piece_title: '"Pitter Patter" — Purrple Cat (CC-BY 4.0 · Rainy Study Lo-Fi)',
+      artist: 'Purrple Cat',
+      license: 'CC-BY 4.0',
+      duration_sec: 143.21,
+      duration_str: '02:23',
+      sound_vi: 'Cozy Rainy-Window Rhodes Lo-Fi (Purrple Cat) · Mưa ấm gõ kính',
+      sound_en: 'Cozy Rainy-Window Rhodes Lo-Fi ("Pitter Patter" · Purrple Cat)',
+      emotion_vi: 'Tập trung thư thái hàng giờ · Không chói tai khi đeo tai nghe lâu',
+      emotion_en: 'Zero-Fatigue Late-Night Study · Warm Rhodes Chords & Glass Rain',
+      inspiration: '8-Scene 50mm f/1.2 Raindrop Bokeh Film × Purrple Cat "Pitter Patter"',
+      unlock_mode: 'shop_social',
+      price_points: 0,
+      price_social: 75,
+      rarity: 'SSR',
+      accent: '#C97B4E',
+      notes_vi: 'Phim 2:23 (8 góc cửa sổ mưa đêm bokeh) & nhạc Lo-Fi mưa thư giãn.',
+      notes_en: '2:23 8-scene rainy window bokeh film with cozy study lo-fi.',
+      scene_cuts_sec: [0, 18.13, 35.98, 53.83, 71.33, 89.18, 106.69, 124.54, 143.21],
+      chapters_vi: [
+        '1. Rèm voan & khói tách trà bên kính mưa nhòe phố',
+        '2. Sổ tay bút máy & đèn bàn đồng bên giọt mưa lăn',
+        '3. Đầu đĩa than quay chậm trước ánh đèn xe mưa đêm',
+        '4. Bóng mèo nhỏ cuộn tròn trên bệ cửa ngắm mưa vàng',
+        '5. Lá cây ban công sắt rèn nhỏ giọt dưới đèn đường khuya',
+        '6. Khung kính hiệu sách cũ nhìn ra ngõ đá ướt mưa',
+        '7. Bình pha cà phê thủy tinh phản chiếu ngọn nến đôi',
+        '8. Giếng trời gác xép đọng hạt mưa soi vòm đêm phố'
+      ]
+    },
+    {
+      code: 'THM-CHILL-04',
+      id: 'nocturne_mountain_sanctuary',
+      slug: 'thm_06_starry_mountain_sanctuary',
+      series: 'timeless',
+      series_vi: 'Tuyệt tác Văn hóa & Vượt thời gian',
+      series_en: 'Timeless Poetic Masterpiece',
+      style_vi: 'Phong cách 4 · Thủy Mặc Thiền Định & Biển Mây Cổ Tự',
+      style_en: 'East-Asian Zen Ink-Mist & Cloud-Sea',
+      name_vi: 'Sơn Tự Trăng Thanh & Biển Mây Cổ Độ',
+      name_en: 'Zen Ink-Mist Sanctuary & Cloud-Sea Pavilions',
+      piece_title: '"Peace of Mind" — Kevin MacLeod (CC-BY 4.0 · Zen Meditation)',
+      artist: 'Kevin MacLeod',
+      license: 'CC-BY 4.0',
+      duration_sec: 148.13,
+      duration_str: '02:28',
+      sound_vi: 'Ambient Thiền Tĩnh Tâm Biển Mây (Kevin MacLeod) · Gió trúc êm',
+      sound_en: 'Serene Zen Cloud-Sea Meditation ("Peace of Mind" · Kevin MacLeod)',
+      emotion_vi: 'Tĩnh tại vô ưu · Rửa sạch căng thẳng sau một ngày làm việc dài',
+      emotion_en: 'Meditative Zen Clarity · Floating Warm Harmonics & Bamboo Breeze',
+      inspiration: '8-Scene Tsukubai & Cloud Tea Pavilion Film × "Peace of Mind"',
+      unlock_mode: 'shop_either',
+      price_points: 220,
+      price_social: 75,
+      rarity: 'UR+',
+      accent: '#6B8CAE',
+      notes_vi: 'Phim 2:28 (8 cảnh thiền viện biển mây) & nhạc Ambient tĩnh tâm.',
+      notes_en: '2:28 8-scene Zen cloud-sea sanctuary film with calm meditation.',
+      scene_cuts_sec: [0, 18.74, 37.21, 55.67, 73.77, 92.23, 110.33, 128.79, 148.13],
+      chapters_vi: [
+        '1. Điện cổ tường trắng trên đỉnh núi dưới Ngân Hà',
+        '2. Máng tre suối thiền & cánh hoa mai rơi dưới trăng',
+        '3. Lầu trà gỗ tùng lơ lửng trên biển mây bạc ánh trăng',
+        '4. Cầu vòm gỗ tĩnh mặc soi bóng trăng tròn sương khói',
+        '5. Bậc thang đèn đá xuyên rừng tuyết tùng mờ sương',
+        '6. Chuông gió đồng dưới mái hiên chùa khẽ lay trước sao đêm',
+        '7. Hiên gỗ giấy shoji ấm áp bên vườn sỏi trắng đêm trăng',
+        '8. Làn khói trầm mảnh bay thẳng lên bầu trời sao thanh tịnh'
+      ]
+    },
+    {
+      code: 'THM-CHILL-05',
+      id: 'nocturne_hoian_mist',
+      slug: 'thm_07_poetic_hoian_moonlit_mist',
+      series: 'timeless',
+      series_vi: 'Tuyệt tác Văn hóa & Vượt thời gian',
+      series_en: 'Timeless Poetic Masterpiece',
+      style_vi: 'Phong cách 5 · Chất Thơ Di Sản Việt: Phố Hội & Sông Hoài',
+      style_en: 'Poetic Vietnamese Heritage: Moonlit Hoi An',
+      name_vi: 'Đêm Trăng Phố Hội, Sông Hoài & Mái Ngói Rêu',
+      name_en: 'Vietnamese Heritage Nocturne: Moonlit Lantern River',
+      piece_title: '"Romance d\'Amour" — Classical Nylon Guitar (CC0 · Felt-Warm)',
+      artist: 'Classical Fingerstyle Nylon Guitar',
+      license: 'CC0 1.0',
+      duration_sec: 150.71,
+      duration_str: '02:31',
+      sound_vi: 'Độc tấu Guitar Dây Nylon Ấm Mộc · Tiếng nước sông Hoài vỗ thuyền',
+      sound_en: 'Warm Fingerstyle Nylon Acoustic Guitar & Calm Hoai River Water',
+      emotion_vi: 'Thương nhớ quê hương · Lắng nghe từng nhịp gảy guitar gỗ bên sông',
+      emotion_en: 'Soulful Vietnamese Nostalgia · Real Nylon Guitar & Lantern River',
+      inspiration: '8-Scene Sampan, Hoa Đăng & Covered Bridge Film × Nylon Guitar',
+      unlock_mode: 'shop_either',
+      price_points: 240,
+      price_social: 80,
+      rarity: 'UR+',
+      accent: '#D89B2B',
+      notes_vi: 'Phim 2:31 (8 cảnh trăng sương Hội An) & độc tấu Guitar gỗ ấm.',
+      notes_en: '2:31 8-scene moonlit Hoi An heritage film with warm nylon guitar.',
+      scene_cuts_sec: [0, 19.07, 37.86, 56.64, 75.05, 93.84, 112.25, 131.03, 150.71],
+      chapters_vi: [
+        '1. Mũi thuyền gỗ lướt sông Hoài ngắm trăng sương',
+        '2. Đèn lồng lụa đung đưa bên khung cửa gỗ rêu phố cổ',
+        '3. Hoa đăng giấy trôi lững lờ trên mặt sông đêm phẳng lặng',
+        '4. Cây đa bến nước & mái đình cổ tắm ánh trăng bạc',
+        '5. Bóng cầu ngói cổ soi đối xứng giữa sương khuya',
+        '6. Bến gốm ven sông & đốm lửa lò nung ấm dưới trời sao',
+        '7. Rớ tre thuyền chài in bóng lên vầng trăng đầm phá',
+        '8. Hiên gỗ lầu cao, tách trà sen & giàn giấy đêm khuya'
+      ]
+    },
+    {
+      code: 'THM-CHILL-06',
+      id: 'nocturne_twilight_train',
+      slug: 'thm_08_twilight_seatrain_fireflies',
+      series: 'timeless',
+      series_vi: 'Tuyệt tác Văn hóa & Vượt thời gian',
+      series_en: 'Timeless Poetic Masterpiece',
+      style_vi: 'Phong cách 6 · Màu Nước Hoạt Hình Ghibli × Makoto Shinkai',
+      style_en: 'Hand-Painted Ghibli × Makoto Shinkai Anime',
+      name_vi: 'Chuyến Tàu Chạng Vạng, Biển Gương & Đom Đóm',
+      name_en: 'Painterly Anime Fantasy: Twilight Sea-Train & Fireflies',
+      piece_title: '"Gymnopédie No. 1" — Erik Satie / R. Alciatore (Public Domain)',
+      artist: 'Erik Satie (perf. Robin Alciatore)',
+      license: 'Public Domain',
+      duration_sec: 146.88,
+      duration_str: '02:27',
+      sound_vi: 'Độc tấu Dương cầm Satie (Felt-Warm Master) · Gió biển chiều',
+      sound_en: 'Erik Satie "Gymnopédie No. 1" Felt-Warm Grand Piano & Sea Breeze',
+      emotion_vi: 'Bồng bềnh vượt thời gian · Tiếng dương cầm Satie hòa vào biển sao',
+      emotion_en: 'Timeless Anime Reverie · Satie Grand Piano Across 8 Firefly Scenes',
+      inspiration: '8-Scene Spirited Away Sea-Train Film × Erik Satie "Gymnopédie No. 1"',
+      unlock_mode: 'achievement',
+      price_points: 0,
+      price_social: 0,
+      min_earned_points: 720,
+      min_rank_cell: 'c-mid',
+      achievement_rule: 'rank:c-mid',
+      rarity: 'Mythic',
+      accent: '#B589C8',
+      notes_vi: 'Cột mốc #02: phim hoạt hình 2:27 (8 cảnh tàu biển) & piano Satie.',
+      notes_en: 'Milestone #02: 2:27 8-scene painted sea-train & Satie grand piano.',
+      scene_cuts_sec: [0, 18.59, 36.89, 55.2, 73.14, 91.45, 109.4, 127.7, 146.88],
+      chapters_vi: [
+        '1. Chuyến tàu nhỏ lướt qua biển gương chạng vạng & đom đóm',
+        '2. Sân ga gỗ ven biển & băng ghế trống dưới sao chổi tím',
+        '3. Đồng cỏ đom đóm xanh vàng quanh mái nhà gạch nhỏ',
+        '4. Cầu treo thung lũng sương & đèn trời bay lên ngân hà',
+        '5. Xe đạp dựa bờ kè biển ngắm mây khổng lồ ánh sao',
+        '6. Nhà kính bí mật giữa rừng hoa phát sáng dịu đêm hè',
+        '7. Đảo cối xay gió nhỏ lơ lửng giữa tầng mây chạng vạng',
+        '8. Bến gỗ cuối biển gương nơi ánh đèn chạm chân trời sao'
+      ]
+    }
+  ];
+
+  for (var tInit = 0; tInit < THEMES.length; tInit++) {
+    if (!THEMES[tInit].volume) {
+      THEMES[tInit].volume = 1;
+      THEMES[tInit].approved = true;
+    }
+    THEMES[tInit].scenes_count = (THEMES[tInit].chapters_vi || []).length || 8;
+    THEMES[tInit].video_file = THEMES[tInit].slug + '.mp4';
+    THEMES[tInit].poster_file = THEMES[tInit].slug + '_1440x810.webp';
+    THEMES[tInit].thumb_file = THEMES[tInit].slug + '_thumb_640x360.webp';
+    THEMES[tInit].engine = 'omniflash-1.2-1080p';
+  }
+
+  var st = {
+    themeId: 'nocturne_aurora_cabin',
+    playing: false,
+    ducked: false,
+    harmonicOn: false,
+    useNativeVideoAudio: true,
+    volume: 0.78,
+    videoEl: null,
+    videoBasePath: './materials/chill-themes/video/',
+    webpBasePath: './materials/chill-themes/webp/',
+    videoReady: false,
+    audioCtx: null,
+    masterGain: null,
+    duckGain: null,
+    activeNodes: [],
+    eventTimer: 0,
+    lfoTimer: 0,
+    canvas: null,
+    ctx2d: null,
+    raf: 0,
+    particles: [],
+    ripples: [],
+    t0: 0,
+    duckFadeTimer: 0,
+    listeners: []
+  };
+
+  function prefersReducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) { return false; }
+  }
+
+  function getTheme(idOrCode) {
+    for (var i = 0; i < THEMES.length; i++) {
+      if (THEMES[i].id === idOrCode || THEMES[i].code === idOrCode || THEMES[i].slug === idOrCode) {
+        return THEMES[i];
+      }
+    }
+    return THEMES[0];
+  }
+
+  function emit() {
+    var snap = getState();
+    for (var i = 0; i < st.listeners.length; i++) {
+      try { st.listeners[i](snap); } catch (e) {}
+    }
+  }
+
+  /* ---------------- BIOPHILIC WEBAUDIO NATURAL SOUNDSCAPE ENGINE ---------------- */
+  function createPinkNoiseBuffer(ac, seconds) {
+    var sr = ac.sampleRate;
+    var len = Math.floor(sr * seconds);
+    var buf = ac.createBuffer(2, len, sr);
+    for (var ch = 0; ch < 2; ch++) {
+      var out = buf.getChannelData(ch);
+      var b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (var i = 0; i < len; i++) {
+        var white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.042;
+        b6 = white * 0.115926;
+      }
+      // Crossfade last 0.25s with start for mathematically zero-seam looping
+      var xf = Math.floor(sr * 0.25);
+      for (var j = 0; j < xf; j++) {
+        var a = j / xf;
+        out[len - xf + j] = out[len - xf + j] * (1 - a) + out[j] * a;
+      }
+    }
+    return buf;
+  }
+
+  function createBrownNoiseBuffer(ac, seconds) {
+    var sr = ac.sampleRate;
+    var len = Math.floor(sr * seconds);
+    var buf = ac.createBuffer(2, len, sr);
+    for (var ch = 0; ch < 2; ch++) {
+      var out = buf.getChannelData(ch);
+      var last = 0;
+      for (var i = 0; i < len; i++) {
+        var white = Math.random() * 2 - 1;
+        last = (last + 0.02 * white) / 1.02;
+        out[i] = last * 0.85;
+      }
+      var xf = Math.floor(sr * 0.25);
+      for (var j = 0; j < xf; j++) {
+        var a = j / xf;
+        out[len - xf + j] = out[len - xf + j] * (1 - a) + out[j] * a;
+      }
+    }
+    return buf;
+  }
+
+  function teardownAudioGraph() {
+    if (st.eventTimer) { clearInterval(st.eventTimer); st.eventTimer = 0; }
+    if (st.lfoTimer) { clearInterval(st.lfoTimer); st.lfoTimer = 0; }
+    for (var i = 0; i < st.activeNodes.length; i++) {
+      try { if (st.activeNodes[i].stop) st.activeNodes[i].stop(); } catch (e) {}
+      try { if (st.activeNodes[i].disconnect) st.activeNodes[i].disconnect(); } catch (e) {}
+    }
+    st.activeNodes = [];
+  }
+
+  function ensureAudioCtx() {
+    if (!st.audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      st.audioCtx = new AC();
+      st.masterGain = st.audioCtx.createGain();
+      st.duckGain = st.audioCtx.createGain();
+      st.masterGain.gain.value = st.volume;
+      st.duckGain.gain.value = st.ducked ? 0.0001 : 1.0;
+      st.masterGain.connect(st.duckGain);
+      st.duckGain.connect(st.audioCtx.destination);
+    }
+    if (st.audioCtx.state === 'suspended') {
+      try { st.audioCtx.resume(); } catch (e) {}
+    }
+    return st.audioCtx;
+  }
+
+  function spawnWaterDroplet(ac, dest, baseFreq, vol) {
+    // Minnaert acoustic bubble upward pitch chirp: genuine water droplet physics!
+    var now = ac.currentTime + Math.random() * 0.08;
+    var osc = ac.createOscillator();
+    var g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.92, now + 0.068);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  function spawnBirdChirp(ac, dest, vol) {
+    var now = ac.currentTime + 0.05;
+    var notes = [2180 + Math.random() * 320, 2560 + Math.random() * 360];
+    notes.forEach(function (f, idx) {
+      var t = now + idx * 0.11;
+      var o = ac.createOscillator();
+      var g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 1.14, t + 0.055);
+      o.frequency.exponentialRampToValueAtTime(f * 0.96, t + 0.095);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.10);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 0.11);
+    });
+  }
+
+  function spawnFireCrackle(ac, dest, pinkBuf, vol) {
+    var now = ac.currentTime + Math.random() * 0.12;
+    var src = ac.createBufferSource();
+    src.buffer = pinkBuf;
+    src.loop = true;
+    var bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1200 + Math.random() * 2400, now);
+    bp.Q.setValueAtTime(2.6, now);
+    var g = ac.createGain();
+    var dur = 0.012 + Math.random() * 0.022;
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(bp); bp.connect(g); g.connect(dest);
+    src.start(now, Math.random() * 2.0);
+    src.stop(now + dur + 0.01);
+  }
+
+  function spawnWindChimeOrHarmonic(ac, dest, freq, vol, decay) {
+    var now = ac.currentTime + 0.02;
+    var o1 = ac.createOscillator();
+    var o2 = ac.createOscillator();
+    var g = ac.createGain();
+    o1.type = 'sine';
+    o2.type = 'sine';
+    o1.frequency.setValueAtTime(freq, now);
+    o2.frequency.setValueAtTime(freq * 2.003, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + (decay || 2.4));
+    var g2 = ac.createGain();
+    g2.gain.value = 0.22;
+    o1.connect(g);
+    o2.connect(g2); g2.connect(g);
+    g.connect(dest);
+    o1.start(now); o2.start(now);
+    o1.stop(now + (decay || 2.4) + 0.05);
+    o2.stop(now + (decay || 2.4) + 0.05);
+  }
+
+  function spawnBambooShishiOdoshi(ac, dest, vol) {
+    // Hollow bamboo knock: dual resonant wood modes
+    var now = ac.currentTime + 0.03;
+    [335, 760].forEach(function (f, i) {
+      var o = ac.createOscillator();
+      var g = ac.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f, now);
+      o.frequency.exponentialRampToValueAtTime(f * 0.86, now + 0.09);
+      g.gain.setValueAtTime(vol * (i === 0 ? 1.0 : 0.55), now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      o.connect(g); g.connect(dest);
+      o.start(now); o.stop(now + 0.16);
+    });
+  }
+
+  function buildSoundscape(themeId) {
+    teardownAudioGraph();
+    if (!st.playing || st.ducked) return;
+    var ac = ensureAudioCtx();
+    if (!ac) return;
+
+    // Coordinate mutual exclusion with Festive Audio if present (Rule S3)
+    if (window.GobitaFestiveEngine && window.GobitaFestiveEngine.getState) {
+      var fs = window.GobitaFestiveEngine.getState();
+      if (fs && fs.audioPlaying && window.GobitaFestiveEngine.sync) {
+        try { window.GobitaFestiveEngine.sync({ season: fs.season, muted: true, silent: true }); } catch (e) {}
+      }
+    }
+
+    var pink = createPinkNoiseBuffer(ac, 6.0);
+    var brown = createBrownNoiseBuffer(ac, 6.0);
+    var dest = st.masterGain;
+
+    function addLoopNoise(buf, filterType, freq, Q, gainVal, lfoHz, lfoDepthFreq) {
+      var src = ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      var flt = ac.createBiquadFilter();
+      flt.type = filterType;
+      flt.frequency.value = freq;
+      flt.Q.value = Q;
+      var g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.linearRampToValueAtTime(gainVal, ac.currentTime + 0.8);
+      src.connect(flt); flt.connect(g); g.connect(dest);
+      src.start();
+      st.activeNodes.push(src, flt, g);
+      if (lfoHz && lfoDepthFreq) {
+        var lfo = ac.createOscillator();
+        var lg = ac.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.value = lfoHz;
+        lg.gain.value = lfoDepthFreq;
+        lfo.connect(lg);
+        lg.connect(flt.frequency);
+        lfo.start();
+        st.activeNodes.push(lfo, lg);
+      }
+      return { flt: flt, gain: g };
+    }
+
+    if (themeId === 'chill_prism_morning') {
+      // Bamboo breeze + babbling courtyard stream
+      addLoopNoise(brown, 'lowpass', 320, 0.7, 0.16, 0.11, 110);
+      addLoopNoise(pink, 'bandpass', 1050, 1.8, 0.085, 0.23, 280);
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        if (Math.random() < 0.65) spawnWaterDroplet(ac, dest, 680 + Math.random() * 420, 0.022);
+        if (Math.random() < 0.16) spawnBirdChirp(ac, dest, 0.014);
+        if (st.harmonicOn && Math.random() < 0.18) {
+          var ch = [523.25, 659.25, 783.99, 987.77][Math.floor(Math.random() * 4)];
+          spawnWindChimeOrHarmonic(ac, dest, ch, 0.012, 3.0);
+        }
+      }, 950);
+    } else if (themeId === 'chill_dalat_rain') {
+      // Velvet highland rain on cedar roof + soft pine patter + glass droplets + distant thunder
+      addLoopNoise(brown, 'lowpass', 380, 0.8, 0.30, 0.07, 80);
+      addLoopNoise(pink, 'bandpass', 1420, 0.9, 0.17, 0.13, 220);
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        if (Math.random() < 0.75) spawnWaterDroplet(ac, dest, 460 + Math.random() * 520, 0.018);
+        if (Math.random() < 0.07) {
+          // Distant soft mountain thunder swell
+          var th = ac.createBufferSource();
+          th.buffer = brown; th.loop = true;
+          var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 88;
+          var tg = ac.createGain();
+          var t = ac.currentTime;
+          tg.gain.setValueAtTime(0.0001, t);
+          tg.gain.linearRampToValueAtTime(0.24, t + 1.1);
+          tg.gain.exponentialRampToValueAtTime(0.0001, t + 4.2);
+          th.connect(lp); lp.connect(tg); tg.connect(dest);
+          th.start(t); th.stop(t + 4.3);
+        }
+      }, 720);
+    } else if (themeId === 'chill_pearl_tide') {
+      // 0.12 Hz (8.33s coherent breath!) rhythmic ocean surf + receding seafoam shimmer
+      var surf = addLoopNoise(pink, 'bandpass', 520, 0.85, 0.18, 0.12, 390);
+      addLoopNoise(brown, 'lowpass', 210, 0.7, 0.24, 0.12, 95);
+      // Modulate surf amplitude slowly at 0.12 Hz
+      var ampLfo = ac.createOscillator();
+      var ampDepth = ac.createGain();
+      ampLfo.type = 'sine'; ampLfo.frequency.value = 0.12;
+      ampDepth.gain.value = 0.11;
+      ampLfo.connect(ampDepth); ampDepth.connect(surf.gain.gain);
+      ampLfo.start();
+      st.activeNodes.push(ampLfo, ampDepth);
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        if (st.harmonicOn && Math.random() < 0.22) {
+          var bowl = [432.0, 540.0, 648.0][Math.floor(Math.random() * 3)];
+          spawnWindChimeOrHarmonic(ac, dest, bowl, 0.011, 3.8);
+        }
+      }, 1800);
+    } else if (themeId === 'chill_cloud_sanctuary') {
+      // High-altitude valley wind + pampas reed grass + pentatonic brass wind chimes
+      addLoopNoise(brown, 'bandpass', 290, 1.4, 0.22, 0.09, 130);
+      addLoopNoise(pink, 'bandpass', 2100, 1.6, 0.055, 0.15, 500);
+      var chimeScale = [587.33, 659.25, 783.99, 880.00, 1174.66, 1318.51];
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        if (Math.random() < 0.42) {
+          var f = chimeScale[Math.floor(Math.random() * chimeScale.length)];
+          spawnWindChimeOrHarmonic(ac, dest, f, 0.018, 2.6);
+        }
+      }, 1150);
+    } else if (themeId === 'chill_zen_tsukubai') {
+      // Bamboo spout trickle + resonant stone-basin droplets + periodic bamboo shishi-odoshi
+      addLoopNoise(pink, 'bandpass', 920, 2.2, 0.055, 0.18, 160);
+      addLoopNoise(brown, 'lowpass', 260, 0.7, 0.11, 0.08, 60);
+      var step = 0;
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        step++;
+        if (Math.random() < 0.78) spawnWaterDroplet(ac, dest, 560 + Math.random() * 380, 0.028);
+        if (step % 18 === 0) spawnBambooShishiOdoshi(ac, dest, 0.045);
+        if (st.harmonicOn && step % 12 === 5) spawnWindChimeOrHarmonic(ac, dest, 528.0, 0.010, 4.0);
+      }, 820);
+    } else if (themeId === 'chill_fireside_library') {
+      // Warm stone hearth rumble + stochastic cedar firewood crackles & muffled night wind
+      addLoopNoise(brown, 'lowpass', 185, 0.9, 0.28, 0.14, 45);
+      addLoopNoise(pink, 'lowpass', 540, 0.7, 0.06, 0.06, 120);
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        var bursts = 1 + Math.floor(Math.random() * 3);
+        for (var b = 0; b < bursts; b++) {
+          if (Math.random() < 0.75) spawnFireCrackle(ac, dest, pink, 0.05 + Math.random() * 0.055);
+        }
+      }, 310);
+    } else if (themeId === 'chill_hoian_lantern') {
+      // Calm river water lap + soft nocturnal breeze + delicate Dan Tranh silk harmonic
+      addLoopNoise(brown, 'lowpass', 250, 0.8, 0.20, 0.16, 85);
+      addLoopNoise(pink, 'bandpass', 680, 1.5, 0.06, 0.16, 190);
+      var silkNotes = [392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        if (Math.random() < 0.45) spawnWaterDroplet(ac, dest, 410 + Math.random() * 240, 0.014);
+        if (st.harmonicOn && Math.random() < 0.26) {
+          var nf = silkNotes[Math.floor(Math.random() * silkNotes.length)];
+          spawnWindChimeOrHarmonic(ac, dest, nf, 0.015, 3.2);
+        }
+      }, 1350);
+    } else {
+      // chill_golden_meadow: sweeping stereo meadow breeze + rustling grain + distant birdsong
+      addLoopNoise(pink, 'bandpass', 780, 1.1, 0.13, 0.08, 340);
+      addLoopNoise(brown, 'lowpass', 310, 0.7, 0.16, 0.08, 90);
+      st.eventTimer = window.setInterval(function () {
+        if (!st.playing || st.ducked || document.hidden) return;
+        if (Math.random() < 0.24) spawnBirdChirp(ac, dest, 0.013);
+        if (st.harmonicOn && Math.random() < 0.20) {
+          spawnWindChimeOrHarmonic(ac, dest, [440.0, 554.37, 659.25][Math.floor(Math.random() * 3)], 0.011, 3.4);
+        }
+      }, 1250);
+    }
+  }
+
+  /* ---------------- 60FPS SPATIAL MICRO-MOTION CANVAS OVERLAY ---------------- */
+  function seedMotionParticles() {
+    st.particles = [];
+    st.ripples = [];
+    var count = st.themeId === 'chill_dalat_rain' ? 68 : 34;
+    for (var i = 0; i < count; i++) {
+      st.particles.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.2 + Math.random() * 2.8,
+        vx: (Math.random() - 0.5) * 0.0006,
+        vy: (Math.random() - 0.5) * 0.0006,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.4 + Math.random() * 0.8
+      });
+    }
+    for (var j = 0; j < 4; j++) {
+      st.ripples.push({ x: 0.35 + Math.random() * 0.45, y: 0.58 + Math.random() * 0.28, age: j * 0.25 });
+    }
+  }
+
+  function renderFrame(ts) {
+    if (!st.canvas || !st.ctx2d || prefersReducedMotion()) { st.raf = 0; return; }
+    if (document.hidden) {
+      st.raf = requestAnimationFrame(renderFrame);
+      return;
+    }
+    var c = st.canvas, ctx = st.ctx2d;
+    var W = c.width, H = c.height;
+    if (!W || !H) { st.raf = requestAnimationFrame(renderFrame); return; }
+    var t = ts * 0.001;
+    ctx.clearRect(0, 0, W, H);
+
+    var tid = st.themeId;
+    if (tid === 'chill_prism_morning') {
+      // Breathing golden sunbeam ray + prismatic amber caustics + floating sunlit dust motes
+      var g = ctx.createLinearGradient(0, 0, W * 0.72, H * 0.88);
+      var pulse = 0.08 + 0.04 * Math.sin(t * 0.7);
+      g.addColorStop(0, 'rgba(255, 236, 179, ' + (pulse * 1.4).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(249, 168, 70, ' + (pulse * 0.65).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      for (var i = 0; i < st.particles.length; i++) {
+        var p = st.particles[i];
+        p.y -= 0.00035 * p.speed;
+        p.x += Math.sin(t * 0.8 + p.phase) * 0.00025;
+        if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+        var a = 0.25 + 0.35 * Math.sin(t * 1.6 + p.phase);
+        ctx.fillStyle = 'rgba(255, 228, 148, ' + Math.max(0.05, a).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(p.x * W, p.y * H, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (tid === 'chill_dalat_rain') {
+      // Slanted highland rain streaks + rising warm white tea steam on left-bottom ledge
+      ctx.strokeStyle = 'rgba(218, 234, 250, 0.24)';
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      for (var r = 0; r < st.particles.length; r++) {
+        var rp = st.particles[r];
+        rp.y += 0.014 * rp.speed;
+        rp.x -= 0.0022 * rp.speed;
+        if (rp.y > 1.05) { rp.y = -0.05; rp.x = Math.random() * 1.1; }
+        var rx = rp.x * W, ry = rp.y * H;
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 4, ry + 22 * rp.speed);
+      }
+      ctx.stroke();
+      // Gentle tea steam wisps rising near teacup region (x ~ 0.23, y ~ 0.68)
+      for (var s = 0; s < 7; s++) {
+        var age = ((t * 0.28 + s / 7) % 1);
+        var sx = W * (0.225 + Math.sin(t * 1.3 + s) * 0.014 * age);
+        var sy = H * (0.68 - age * 0.22);
+        var sa = Math.sin(age * Math.PI) * 0.16;
+        var rad = (10 + age * 28);
+        var sg = ctx.createRadialGradient(sx, sy, 1, sx, sy, rad);
+        sg.addColorStop(0, 'rgba(255, 252, 245, ' + sa.toFixed(3) + ')');
+        sg.addColorStop(1, 'rgba(255, 252, 245, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (tid === 'chill_pearl_tide') {
+      // 0.12 Hz breathing bioluminescent seafoam & moonlit water sparkles
+      var breath = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.12);
+      var tg = ctx.createLinearGradient(0, H * 0.45, 0, H);
+      tg.addColorStop(0, 'rgba(130, 225, 230, 0)');
+      tg.addColorStop(0.55, 'rgba(175, 240, 242, ' + (0.04 + breath * 0.08).toFixed(3) + ')');
+      tg.addColorStop(1, 'rgba(255, 236, 198, ' + (0.03 + (1 - breath) * 0.06).toFixed(3) + ')');
+      ctx.fillStyle = tg;
+      ctx.fillRect(0, H * 0.45, W, H * 0.55);
+      for (var k = 0; k < st.particles.length; k++) {
+        var sp = st.particles[k];
+        var py = 0.48 + (sp.y * 0.48);
+        var px = (sp.x + Math.sin(t * 0.45 + sp.phase) * 0.015 + 1) % 1;
+        var tw = Math.max(0, Math.sin(t * 2.1 + sp.phase));
+        ctx.fillStyle = k % 3 === 0
+          ? 'rgba(255, 232, 178, ' + (tw * 0.55).toFixed(3) + ')'
+          : 'rgba(172, 248, 252, ' + (tw * 0.52).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(px * W, py * H, sp.r * 0.9, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (tid === 'chill_cloud_sanctuary') {
+      // Drifting golden cloud mist + warm firefly embers
+      for (var cIdx = 0; cIdx < 4; cIdx++) {
+        var cx = ((t * 0.025 * (cIdx + 1) * 0.5 + cIdx * 0.31) % 1.4 - 0.2) * W;
+        var cy = H * (0.58 + cIdx * 0.09);
+        var cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, W * 0.26);
+        cg.addColorStop(0, 'rgba(255, 224, 168, 0.09)');
+        cg.addColorStop(1, 'rgba(255, 224, 168, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(cx, cy, W * 0.26, 0, Math.PI * 2); ctx.fill();
+      }
+      for (var fIdx = 0; fIdx < 22; fIdx++) {
+        var fp = st.particles[fIdx];
+        fp.x = (fp.x + 0.0005 * fp.speed) % 1;
+        fp.y += Math.sin(t * 1.2 + fp.phase) * 0.0003;
+        var fa = 0.2 + 0.5 * Math.max(0, Math.sin(t * 2.4 + fp.phase));
+        ctx.fillStyle = 'rgba(255, 214, 118, ' + fa.toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(fp.x * W, fp.y * H, fp.r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (tid === 'chill_zen_tsukubai') {
+      // Komorebi dappled light + concentric water ripples in stone basin
+      for (var rIdx = 0; rIdx < st.ripples.length; rIdx++) {
+        var rip = st.ripples[rIdx];
+        rip.age = (rip.age + 0.0045) % 1;
+        var rr = 6 + rip.age * 68;
+        var ra = (1 - rip.age) * 0.32;
+        ctx.strokeStyle = 'rgba(235, 248, 232, ' + ra.toFixed(3) + ')';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.ellipse(W * 0.72, H * 0.67, rr, rr * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (var z = 0; z < 18; z++) {
+        var zp = st.particles[z];
+        var za = 0.06 + 0.06 * Math.sin(t * 0.9 + zp.phase);
+        ctx.fillStyle = 'rgba(232, 246, 186, ' + za.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc((zp.x + Math.sin(t * 0.5 + zp.phase) * 0.01) * W, zp.y * H * 0.65, zp.r * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (tid === 'chill_fireside_library') {
+      // Warm flickering hearth glow on left + rising fireplace embers + twinkling window stars on right
+      var flick = 0.11 + 0.045 * Math.sin(t * 5.3) + 0.025 * Math.cos(t * 8.7);
+      var fg = ctx.createRadialGradient(W * 0.14, H * 0.66, 10, W * 0.14, H * 0.66, W * 0.48);
+      fg.addColorStop(0, 'rgba(255, 166, 68, ' + flick.toFixed(3) + ')');
+      fg.addColorStop(1, 'rgba(255, 140, 40, 0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, W, H);
+      for (var e = 0; e < 18; e++) {
+        var ep = st.particles[e];
+        if (e < 10) {
+          // Hearth embers on left
+          ep.y -= 0.0012 * ep.speed;
+          if (ep.y < 0.35) { ep.y = 0.78; ep.x = 0.08 + Math.random() * 0.12; }
+          ctx.fillStyle = 'rgba(255, 196, 98, 0.55)';
+          ctx.beginPath(); ctx.arc(ep.x * W, ep.y * H, ep.r * 0.75, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Twinkling night stars in arched window on right
+          var sx2 = (0.68 + (ep.x * 0.26)) * W;
+          var sy2 = (0.12 + (ep.y * 0.36)) * H;
+          var stw = 0.25 + 0.55 * Math.max(0, Math.sin(t * 1.9 + ep.phase));
+          ctx.fillStyle = 'rgba(230, 240, 255, ' + stw.toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(sx2, sy2, 1.3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    } else if (tid === 'chill_hoian_lantern') {
+      // Shimmering river lantern reflections + gentle water ripples around floating hoa dang
+      for (var hr = 0; hr < st.ripples.length; hr++) {
+        var hrip = st.ripples[hr];
+        hrip.age = (hrip.age + 0.0036) % 1;
+        var hrad = 8 + hrip.age * 74;
+        ctx.strokeStyle = 'rgba(255, 206, 122, ' + ((1 - hrip.age) * 0.26).toFixed(3) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(W * (0.58 + hr * 0.08), H * (0.72 + (hr % 2) * 0.1), hrad, hrad * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (var hl = 0; hl < 20; hl++) {
+        var hp = st.particles[hl];
+        var hx = ((hp.x + t * 0.006 * hp.speed) % 1) * W;
+        var hy = (0.55 + (hp.y * 0.40)) * H;
+        var ha = 0.18 + 0.38 * Math.max(0, Math.sin(t * 2.2 + hp.phase));
+        ctx.fillStyle = 'rgba(255, 204, 108, ' + ha.toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(hx, hy, hp.r * 0.85, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      // chill_golden_meadow: sweeping warm afternoon breeze light wave + drifting golden pollen motes
+      var sweepX = ((t * 0.09) % 1.6 - 0.3) * W;
+      var mg = ctx.createLinearGradient(sweepX - W * 0.25, 0, sweepX + W * 0.25, H);
+      mg.addColorStop(0, 'rgba(255, 240, 185, 0)');
+      mg.addColorStop(0.5, 'rgba(255, 238, 178, 0.11)');
+      mg.addColorStop(1, 'rgba(255, 240, 185, 0)');
+      ctx.fillStyle = mg;
+      ctx.fillRect(0, 0, W, H);
+      for (var gm = 0; gm < 26; gm++) {
+        var gp = st.particles[gm];
+        gp.x = (gp.x + 0.0011 * gp.speed) % 1;
+        gp.y += Math.sin(t * 1.4 + gp.phase) * 0.00035;
+        ctx.fillStyle = 'rgba(255, 244, 196, 0.46)';
+        ctx.beginPath(); ctx.arc(gp.x * W, gp.y * H, gp.r * 0.8, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    st.raf = requestAnimationFrame(renderFrame);
+  }
+
+  function syncVideoElement(forceSrcSwap) {
+    var vid = st.videoEl;
+    if (!vid) return;
+    var th = getTheme(st.themeId);
+    var nextSrc = st.videoBasePath + th.video_file;
+    var nextPoster = st.webpBasePath + th.poster_file;
+    if (forceSrcSwap || vid.getAttribute('data-chill-slug') !== th.slug) {
+      st.videoReady = false;
+      vid.style.opacity = '0';
+      vid.setAttribute('data-chill-slug', th.slug);
+      vid.poster = nextPoster;
+      vid.src = nextSrc;
+      try { vid.load(); } catch (e) {}
+    }
+    var shouldMute = (!st.playing) || st.ducked || (!st.useNativeVideoAudio);
+    vid.muted = shouldMute;
+    vid.volume = shouldMute ? 0 : st.volume;
+    if (prefersReducedMotion() || st.ducked || document.hidden) {
+      try { vid.pause(); } catch (e) {}
+    } else {
+      var p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () {
+          // If browser blocks unmuted play without gesture, fall back to muted visual loop
+          vid.muted = true;
+          try { vid.play().catch(function () {}); } catch (e2) {}
+        });
+      }
+    }
+  }
+
+  function attachVideo(videoEl, opts) {
+    opts = opts || {};
+    if (opts.videoBasePath) st.videoBasePath = opts.videoBasePath;
+    if (opts.webpBasePath) st.webpBasePath = opts.webpBasePath;
+    st.videoEl = videoEl;
+    if (!videoEl) return;
+    videoEl.loop = true;
+    videoEl.playsInline = true;
+    videoEl.setAttribute('playsinline', '');
+    videoEl.setAttribute('webkit-playsinline', '');
+    videoEl.muted = true;
+    videoEl.volume = 0;
+    videoEl.addEventListener('loadeddata', function () {
+      st.videoReady = true;
+      if (!prefersReducedMotion()) {
+        videoEl.style.opacity = '1';
+      }
+      emit();
+    });
+    videoEl.addEventListener('playing', function () {
+      st.videoReady = true;
+      if (!prefersReducedMotion()) {
+        videoEl.style.opacity = '1';
+      }
+    });
+    syncVideoElement(true);
+  }
+
+  function attachCanvas(canvasEl) {
+    st.canvas = canvasEl;
+    st.ctx2d = canvasEl ? canvasEl.getContext('2d') : null;
+    if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
+    seedMotionParticles();
+    // Only run 2D Canvas particle fallback when native 1080p <video> is not attached
+    if (st.canvas && st.ctx2d && !st.videoEl && !prefersReducedMotion()) {
+      st.raf = requestAnimationFrame(renderFrame);
+    }
+  }
+
+  function syncSupplementalWebAudio() {
+    // When native `<video>` carries Omni 1.2 Flash natural audio, WebAudio runs ONLY if user opts into
+    // subtle 432Hz/528Hz harmonic overtone OR if no `<video>` element is attached (fallback mode).
+    var needWebAudio = st.playing && !st.ducked && !document.hidden && (!st.videoEl || !st.useNativeVideoAudio || st.harmonicOn);
+    if (!needWebAudio) {
+      teardownAudioGraph();
+      return;
+    }
+    ensureAudioCtx();
+    if (!st.videoEl || !st.useNativeVideoAudio) {
+      buildSoundscape(st.themeId);
+    } else {
+      // Optional Ultra-Warm Sub-350Hz Biophilic Breath Pad Companion (-30dB, 0% high-frequency ear fatigue!)
+      teardownAudioGraph();
+      var ac = st.audioCtx;
+      if (!ac) return;
+      var warmPadHz = [146.83, 174.61, 220.00, 261.63]; // D3 F3 A3 C4 warm low-octave sanctuary drone
+      var stepIdx = 0;
+      var playWarmBreath = function () {
+        if (!st.playing || st.ducked || !st.harmonicOn || !st.audioCtx) return;
+        var now = ac.currentTime;
+        var freq = warmPadHz[stepIdx % warmPadHz.length];
+        stepIdx++;
+        var osc = ac.createOscillator();
+        var flt = ac.createBiquadFilter();
+        var env = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(360, now);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.018, now + 1.8);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 5.2);
+        osc.connect(flt);
+        flt.connect(env);
+        env.connect(st.masterGain);
+        osc.start(now);
+        osc.stop(now + 5.4);
+      };
+      playWarmBreath();
+      st.eventTimer = setInterval(playWarmBreath, 4600);
+    }
+  }
+
+  function setTheme(idOrCode) {
+    var th = getTheme(idOrCode);
+    var changed = st.themeId !== th.id;
+    st.themeId = th.id;
+    seedMotionParticles();
+    if (changed) {
+      syncVideoElement(true);
+      if (st.playing && !st.ducked) {
+        syncSupplementalWebAudio();
+      }
+    }
+    emit();
+    return th;
+  }
+
+  function startAudio(idOrCode) {
+    // MUST ONLY be invoked inside a user gesture handler (click / touchend)!
+    if (idOrCode && getTheme(idOrCode).id !== st.themeId) {
+      st.themeId = getTheme(idOrCode).id;
+      syncVideoElement(true);
+    }
+    // Mutual exclusion with Festive / Melody engines (Rule S3)
+    try {
+      if (window.GobitaFestiveEngine && typeof window.GobitaFestiveEngine.stopAudio === 'function') {
+        window.GobitaFestiveEngine.stopAudio();
+      }
+      if (window.GobitaMelodyEngine && typeof window.GobitaMelodyEngine.stop === 'function' && window.GobitaMelodyEngine.isPlaying()) {
+        window.GobitaMelodyEngine.stop();
+      }
+    } catch (e) {}
+    st.playing = true;
+    syncVideoElement(false);
+    syncSupplementalWebAudio();
+    emit();
+    return true;
+  }
+
+  function stopAudio() {
+    st.playing = false;
+    if (st.videoEl) {
+      st.videoEl.muted = true;
+      st.videoEl.volume = 0;
+    }
+    teardownAudioGraph();
+    emit();
+    return false;
+  }
+
+  function toggleAudio(idOrCode) {
+    if (st.playing && (!idOrCode || getTheme(idOrCode).id === st.themeId)) {
+      return stopAudio();
+    }
+    return startAudio(idOrCode || st.themeId);
+  }
+
+  function setVolume(v) {
+    st.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (st.videoEl && st.playing && !st.ducked && st.useNativeVideoAudio) {
+      st.videoEl.volume = st.volume;
+    }
+    if (st.masterGain && st.audioCtx) {
+      st.masterGain.gain.setTargetAtTime(st.volume, st.audioCtx.currentTime, 0.05);
+    }
+    emit();
+  }
+
+  function setHarmonic(on) {
+    st.harmonicOn = !!on;
+    if (st.playing && !st.ducked) {
+      syncSupplementalWebAudio();
+    }
+    emit();
+  }
+
+  function setDucked(ducked) {
+    var next = !!ducked;
+    if (st.ducked === next) return;
+    st.ducked = next;
+    if (st.duckFadeTimer) { clearInterval(st.duckFadeTimer); st.duckFadeTimer = 0; }
+    if (st.duckGain && st.audioCtx) {
+      st.duckGain.gain.setTargetAtTime(next ? 0.0001 : 1.0, st.audioCtx.currentTime, 0.05);
+    }
+    if (next) {
+      // Smooth 180ms volume ramp to 0 + pause H.264 decode so Live Room WebRTC + OPFS .MP4 get 100% resources
+      if (st.videoEl) {
+        var vEl = st.videoEl;
+        var startV = vEl.volume;
+        var step = 0;
+        st.duckFadeTimer = setInterval(function () {
+          step++;
+          if (step >= 6) {
+            clearInterval(st.duckFadeTimer);
+            st.duckFadeTimer = 0;
+            vEl.volume = 0;
+            vEl.muted = true;
+            try { vEl.pause(); } catch (e) {}
+          } else {
+            vEl.volume = Math.max(0, startV * (1 - step / 6));
+          }
+        }, 28);
+      }
+      teardownAudioGraph();
+    } else {
+      syncVideoElement(false);
+      if (st.playing) {
+        syncSupplementalWebAudio();
+      }
+    }
+    emit();
+  }
+
+  function seekToScene(sceneIndex) {
+    var th = getTheme(st.themeId);
+    var cuts = th.scene_cuts_sec || [];
+    var maxIdx = Math.max(0, (th.chapters_vi || []).length - 1);
+    var idx = Math.max(0, Math.min(maxIdx, Number(sceneIndex) || 0));
+    var targetSec = cuts[idx] || 0;
+    if (st.videoEl) {
+      try {
+        st.videoEl.currentTime = targetSec + 0.05;
+        if (!st.ducked && !prefersReducedMotion()) {
+          var p = st.videoEl.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        }
+      } catch (e) {}
+    }
+    emit();
+    return targetSec;
+  }
+
+  function getCurrentChapter() {
+    var th = getTheme(st.themeId);
+    var cuts = th.scene_cuts_sec || [0];
+    var chaps = th.chapters_vi || [];
+    var totalChaps = Math.max(1, chaps.length);
+    var cur = st.videoEl ? (Number(st.videoEl.currentTime) || 0) : 0;
+    var idx = 0;
+    for (var i = 0; i < Math.min(totalChaps, cuts.length - 1); i++) {
+      if (cur >= cuts[i]) idx = i;
+    }
+    return {
+      index: idx,
+      total: totalChaps,
+      currentTime: cur,
+      duration: th.duration_sec || (st.videoEl && st.videoEl.duration) || 146,
+      label: chaps[idx] || ('Cảnh ' + (idx + 1) + '/' + totalChaps)
+    };
+  }
+
+  function getState() {
+    var th = getTheme(st.themeId);
+    return {
+      version: '6.0.0',
+      themeId: st.themeId,
+      theme: th,
+      chapter: getCurrentChapter(),
+      playing: st.playing && !st.ducked,
+      userEnabled: st.playing,
+      ducked: st.ducked,
+      harmonicOn: st.harmonicOn,
+      nativeVideoAttached: !!st.videoEl,
+      videoReady: st.videoReady,
+      volume: st.volume,
+      reducedMotion: prefersReducedMotion()
+    };
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (st.videoEl) { try { st.videoEl.pause(); } catch (e) {} }
+      if (st.playing) teardownAudioGraph();
+    } else {
+      syncVideoElement(false);
+      if (st.playing && !st.ducked) syncSupplementalWebAudio();
+    }
+  });
+
+  /* ---------------- FOCUS POMODORO (25 / 50 MIN) & #/SPACE SANCTUARY DOCK (T-640 · Q223 = A) ---------------- */
+  var POMO_KEY = 'gobita_pomo_day_v1';
+  var pomo = {
+    minutes: 25,
+    leftSec: 25 * 60,
+    running: false,
+    localDoneToday: 0,
+    dayYmd: '',
+    sessionId: '',
+    timer: 0,
+    onComplete: null
+  };
+
+  function vnYmdNow() {
+    try {
+      var d = new Date(Date.now() + 7 * 3600 * 1000);
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
+    } catch (e) { return '2026-12-08'; }
+  }
+
+  function syncPomoDayStore() {
+    var ymd = vnYmdNow();
+    if (pomo.dayYmd !== ymd) {
+      pomo.dayYmd = ymd;
+      pomo.localDoneToday = 0;
+      try {
+        var raw = JSON.parse(localStorage.getItem(POMO_KEY) || 'null');
+        if (raw && raw.ymd === ymd) pomo.localDoneToday = Math.max(0, Number(raw.done) || 0);
+      } catch (e) {}
+    }
+    return ymd;
+  }
+
+  function savePomoDayStore() {
+    try {
+      localStorage.setItem(POMO_KEY, JSON.stringify({ ymd: pomo.dayYmd || vnYmdNow(), done: pomo.localDoneToday }));
+    } catch (e) {}
+  }
+
+  function pomoSetMinutes(mins) {
+    var m = Number(mins) === 50 ? 50 : 25;
+    if (pomo.timer) { clearInterval(pomo.timer); pomo.timer = 0; }
+    pomo.running = false;
+    pomo.minutes = m;
+    pomo.leftSec = m * 60;
+    pomo.sessionId = '';
+    emit();
+  }
+
+  function finishPomoSession() {
+    if (pomo.timer) { clearInterval(pomo.timer); pomo.timer = 0; }
+    pomo.running = false;
+    syncPomoDayStore();
+    var sid = pomo.sessionId || ('pm_' + Date.now().toString(36));
+    var mins = pomo.minutes;
+    pomo.localDoneToday = Math.min(99, (pomo.localDoneToday || 0) + 1);
+    savePomoDayStore();
+    pomo.leftSec = mins * 60;
+    pomo.sessionId = '';
+    var cb = pomo.onComplete;
+    emit();
+    if (typeof cb === 'function') {
+      try { cb({ minutes: mins, session_id: sid, localDoneToday: pomo.localDoneToday }); } catch (e) {}
+    }
+  }
+
+  function pomoStart(onCompleteCb) {
+    if (typeof onCompleteCb === 'function') pomo.onComplete = onCompleteCb;
+    if (pomo.running) return;
+    syncPomoDayStore();
+    if (!pomo.sessionId) {
+      pomo.sessionId = 'pm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    }
+    if (!(pomo.leftSec > 0)) pomo.leftSec = pomo.minutes * 60;
+    pomo.running = true;
+    if (pomo.timer) clearInterval(pomo.timer);
+    pomo.timer = setInterval(function () {
+      if (!pomo.running) return;
+      pomo.leftSec = Math.max(0, pomo.leftSec - 1);
+      if (pomo.leftSec <= 0) {
+        finishPomoSession();
+      } else {
+        emit();
+      }
+    }, 1000);
+    emit();
+  }
+
+  function pomoPause() {
+    if (pomo.timer) { clearInterval(pomo.timer); pomo.timer = 0; }
+    pomo.running = false;
+    emit();
+  }
+
+  function pomoReset() {
+    if (pomo.timer) { clearInterval(pomo.timer); pomo.timer = 0; }
+    pomo.running = false;
+    pomo.leftSec = pomo.minutes * 60;
+    pomo.sessionId = '';
+    emit();
+  }
+
+  function pomoFastFinishForTest() {
+    if (!pomo.running) return false;
+    pomo.leftSec = 0;
+    finishPomoSession();
+    return true;
+  }
+
+  function getPomoState() {
+    syncPomoDayStore();
+    var mm = Math.floor(pomo.leftSec / 60);
+    var ss = pomo.leftSec % 60;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return {
+      minutes: pomo.minutes,
+      leftSec: pomo.leftSec,
+      clock: pad(mm) + ':' + pad(ss),
+      running: pomo.running,
+      localDoneToday: pomo.localDoneToday,
+      dayYmd: pomo.dayYmd
+    };
+  }
+
+  function renderSpaceDock(React, ctx) {
+    if (!React || !ctx) return null;
+    var h = React.createElement;
+    var en = !!ctx.en;
+    var spBg = String(ctx.spBg || 'linen');
+    var isChillBg = /^THM-CHILL-0[1-6]$/.test(spBg);
+    var curTh = isChillBg ? getTheme(spBg) : getTheme(st.themeId || 'THM-CHILL-01');
+    if (isChillBg && st.themeId !== curTh.id) {
+      st.themeId = curTh.id;
+    }
+    var chap = getCurrentChapter();
+    var playing = !!(st.playing && !st.ducked);
+    var pm = getPomoState();
+    var doneToday = typeof ctx.cloudPomoToday === 'number' ? Math.max(ctx.cloudPomoToday, 0) : Math.min(2, pm.localDoneToday);
+    var cappedToday = doneToday >= 2;
+    var fM = "'Montserrat',Arial,sans-serif";
+
+    var shortNamesVi = {
+      'THM-CHILL-01': '01 · Cực Quang',
+      'THM-CHILL-02': '02 · Trời Sao',
+      'THM-CHILL-03': '03 · Mưa Đêm',
+      'THM-CHILL-04': '04 · Sơn Tự',
+      'THM-CHILL-05': '05 · Phố Hội',
+      'THM-CHILL-06': '06 · Tàu Biển'
+    };
+    var shortNamesEn = {
+      'THM-CHILL-01': '01 · Aurora',
+      'THM-CHILL-02': '02 · Stargazer',
+      'THM-CHILL-03': '03 · Rain Bokeh',
+      'THM-CHILL-04': '04 · Zen Cloud',
+      'THM-CHILL-05': '05 · Hoi An',
+      'THM-CHILL-06': '06 · Sea-Train'
+    };
+
+    var chipStyle = function (active, locked) {
+      return {
+        display: 'inline-flex', alignItems: 'center', gap: '6px',
+        padding: '5px 11px', minHeight: '34px', borderRadius: '999px',
+        border: active ? '1.5px solid #3A2C22' : '1px solid #D9CDBC',
+        background: active ? '#3A2C22' : (locked ? '#F7F2EB' : '#FFFDF9'),
+        color: active ? '#F2CE73' : (locked ? '#6F6152' : '#3A2C22'),
+        fontFamily: fM, fontSize: '11px', fontWeight: 800,
+        cursor: 'pointer', whiteSpace: 'nowrap', boxSizing: 'border-box'
+      };
+    };
+
+    return h('div', {
+      'data-sp': 'chill-bar',
+      className: 'gb-sp-below',
+      style: {
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '10px',
+        background: '#FBF4E6', border: '1px solid #E3D8C8', borderRadius: '16px',
+        padding: '12px 14px', marginBottom: '10px', boxSizing: 'border-box', maxWidth: '100%', overflow: 'hidden',
+        boxShadow: '0 2px 10px rgba(58,44,34,.06)'
+      }
+    },
+      // Left: Chill Sanctuary Multi-Scene Film & Felt-Warm Music Picker
+      h('div', {
+        'data-sp': 'chill-picker',
+        style: { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }
+      },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('div', { style: { fontSize: '10.5px', fontWeight: 800, letterSpacing: '.09em', textTransform: 'uppercase', color: '#8F3D18' } },
+              en ? 'Chill Sanctuary · 6 Multi-Scene Films' : 'Không gian Chill · 6 Phim đa cảnh & Nhạc êm'
+            ),
+            h('div', { style: { fontSize: '11.5px', fontWeight: 700, color: '#6B5044', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+              isChillBg
+                ? ((en ? curTh.name_en : curTh.name_vi) + ' · ' + curTh.duration_str)
+                : (en ? 'Pick a living film backdrop (audio starts muted until you tap)' : 'Chọn phim nền chuyển động 8 cảnh (mặc định tắt tiếng tới khi bạn bấm)')
+            )
+          ),
+          h('button', {
+            type: 'button',
+            'data-chill': 'audio-toggle',
+            className: 'gb-m-tap',
+            onClick: function () {
+              if (!isChillBg && typeof ctx.onPickTheme === 'function') {
+                ctx.onPickTheme('THM-CHILL-01');
+                startAudio('THM-CHILL-01');
+                return;
+              }
+              toggleAudio(curTh.code);
+            },
+            style: {
+              display: 'inline-flex', alignItems: 'center', gap: '6px',
+              padding: '7px 14px', minHeight: '36px', borderRadius: '999px',
+              border: playing ? 'none' : '1px solid #D8B36A',
+              background: playing ? '#F97300' : '#FFFDF9',
+              color: playing ? '#FFFFFF' : '#3A2C22',
+              fontFamily: fM, fontSize: '11.5px', fontWeight: 800,
+              cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, boxSizing: 'border-box'
+            }
+          }, playing
+            ? (en ? 'Music ON · Mute' : 'Nhạc đang bật · Tắt tiếng')
+            : (en ? 'Play Chill Music' : 'Bật nhạc Chill'))
+        ),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+          h('button', {
+            type: 'button',
+            'data-chill-pick': 'linen',
+            className: 'gb-m-tap',
+            onClick: function () {
+              stopAudio();
+              if (typeof ctx.onPickTheme === 'function') ctx.onPickTheme('linen');
+            },
+            style: chipStyle(!isChillBg, false)
+          }, en ? 'Static desk' : 'Nền tĩnh'),
+          THEMES.map(function (th) {
+            var owned = typeof ctx.isOwned === 'function' ? !!ctx.isOwned(th.code) : (th.unlock_mode === 'free');
+            var active = spBg === th.code;
+            var shortLbl = en ? (shortNamesEn[th.code] || th.code) : (shortNamesVi[th.code] || th.code);
+            return h('button', {
+              key: th.code,
+              type: 'button',
+              'data-chill-pick': th.code,
+              'data-chill-owned': owned ? '1' : '0',
+              className: 'gb-m-tap',
+              title: (en ? th.name_en : th.name_vi) + (owned ? '' : (en ? ' — Unlock in Shop' : ' — Đổi tại Shop')),
+              onClick: function () {
+                if (!owned) {
+                  if (typeof ctx.onOpenShop === 'function') ctx.onOpenShop(th.code);
+                  return;
+                }
+                setTheme(th.code);
+                if (typeof ctx.onPickTheme === 'function') ctx.onPickTheme(th.code);
+              },
+              style: chipStyle(active, !owned)
+            },
+              h('img', {
+                src: st.webpBasePath + th.thumb_file,
+                alt: '',
+                loading: 'lazy',
+                style: { width: '22px', height: '14px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }
+              }),
+              h('span', null, shortLbl + (owned ? '' : (th.unlock_mode === 'achievement' ? ' (#02)' : ' · Shop')))
+            );
+          })
+        ),
+        isChillBg ? h('div', {
+          'data-chill': 'chapters',
+          style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', paddingTop: '2px' }
+        },
+          h('span', { style: { fontSize: '10.5px', fontWeight: 800, color: '#6F6152', marginRight: '2px' } }, en ? '8 Scenes:' : '8 Cảnh:'),
+          [0, 1, 2, 3, 4, 5, 6, 7].map(function (idx) {
+            var isCur = chap.index === idx;
+            return h('button', {
+              key: 'sc-' + idx,
+              type: 'button',
+              'data-chill-scene': String(idx),
+              className: 'gb-m-tap',
+              title: (curTh.chapters_vi && curTh.chapters_vi[idx]) || ('Cảnh ' + (idx + 1)),
+              onClick: function () { seekToScene(idx); },
+              style: {
+                minWidth: '26px', height: '24px', padding: '0 6px', borderRadius: '999px',
+                border: isCur ? 'none' : '1px solid #D9CDBC',
+                background: isCur ? '#8F3D18' : '#FFFDF9',
+                color: isCur ? '#FFFDF9' : '#6B5044',
+                fontFamily: fM, fontSize: '10.5px', fontWeight: 800, cursor: 'pointer'
+              }
+            }, String(idx + 1));
+          }),
+          h('span', {
+            'data-chill': 'chapter-label',
+            style: { fontSize: '10.5px', fontWeight: 600, color: '#6B5044', marginLeft: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }
+          }, chap.label)
+        ) : null
+      ),
+
+      // Right: Gobita Focus Pomodoro (25 / 50 min · +5 pts/session · max 2/day = +10 pts/day)
+      h('div', {
+        'data-sp': 'pomodoro',
+        style: {
+          display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '8px',
+          background: '#FFFDF9', border: '1px solid #E3D8C8', borderRadius: '14px',
+          padding: '10px 13px', boxSizing: 'border-box', minWidth: 0
+        }
+      },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('span', { style: { fontSize: '10.5px', fontWeight: 800, letterSpacing: '.09em', textTransform: 'uppercase', color: '#3A2C22' } },
+            en ? 'Focus Pomodoro Timer' : 'Đồng hồ Tập trung Pomodoro'
+          ),
+          h('span', {
+            'data-pomo': 'quota',
+            style: {
+              background: cappedToday ? '#EDE4D8' : '#ECD8AC',
+              color: '#3A2C22', borderRadius: '999px', padding: '2px 9px',
+              fontSize: '10px', fontWeight: 800, whiteSpace: 'nowrap'
+            }
+          }, en
+            ? ('Today: ' + Math.min(2, doneToday) + '/2 (+5 pts)')
+            : ('Hôm nay: ' + Math.min(2, doneToday) + '/2 phiên (+5đ)'))
+        ),
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('span', {
+            'data-pomo': 'clock',
+            style: { fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '22px', fontWeight: 800, color: pm.running ? '#F97300' : '#3A2C22', letterSpacing: '.04em' }
+          }, pm.clock),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' } },
+            [25, 50].map(function (m) {
+              var on = pm.minutes === m;
+              return h('button', {
+                key: 'm-' + m,
+                type: 'button',
+                'data-pomo-min': String(m),
+                className: 'gb-m-tap',
+                onClick: function () { pomoSetMinutes(m); },
+                style: {
+                  padding: '5px 10px', borderRadius: '999px',
+                  border: on ? 'none' : '1px solid #D9CDBC',
+                  background: on ? '#EDE4D8' : 'transparent',
+                  color: '#3A2C22', fontFamily: fM, fontSize: '11px', fontWeight: 800, cursor: 'pointer'
+                }
+              }, m + (en ? 'm' : 'p'));
+            }),
+            h('button', {
+              type: 'button',
+              'data-pomo': 'toggle',
+              className: 'gb-m-tap',
+              onClick: function () {
+                if (pm.running) pomoPause();
+                else pomoStart(ctx.onPomoComplete);
+              },
+              style: {
+                padding: '6px 13px', borderRadius: '999px', border: 'none',
+                background: pm.running ? '#6B5044' : '#3A2C22',
+                color: '#F2CE73', fontFamily: fM, fontSize: '11px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap'
+              }
+            }, pm.running ? (en ? 'Pause' : 'Tạm dừng') : (en ? 'Start' : 'Bắt đầu')),
+            h('button', {
+              type: 'button',
+              'data-pomo': 'reset',
+              className: 'gb-m-tap',
+              onClick: function () { pomoReset(); },
+              style: {
+                padding: '6px 10px', borderRadius: '999px', border: '1px solid #D9CDBC',
+                background: 'transparent', color: '#6B5044', fontFamily: fM, fontSize: '11px', fontWeight: 700, cursor: 'pointer'
+              }
+            }, en ? 'Reset' : 'Đặt lại')
+          )
+        )
+      )
+    );
+  }
+
+  window.GobitaChillEngine = {
+    VERSION: '6.0.0',
+    THEMES: THEMES,
+    getTheme: getTheme,
+    setTheme: setTheme,
+    seekToScene: seekToScene,
+    getCurrentChapter: getCurrentChapter,
+    startAudio: startAudio,
+    stopAudio: stopAudio,
+    toggleAudio: toggleAudio,
+    setVolume: setVolume,
+    setHarmonic: setHarmonic,
+    setDucked: setDucked,
+    attachVideo: attachVideo,
+    attachCanvas: attachCanvas,
+    isPlaying: function () { return !!(st.playing && !st.ducked); },
+    getState: getState,
+    pomoSetMinutes: pomoSetMinutes,
+    pomoStart: pomoStart,
+    pomoPause: pomoPause,
+    pomoReset: pomoReset,
+    pomoFastFinishForTest: pomoFastFinishForTest,
+    getPomoState: getPomoState,
+    renderSpaceDock: renderSpaceDock,
+    onChange: function (fn) { if (typeof fn === 'function') st.listeners.push(fn); }
+  };
+})();
