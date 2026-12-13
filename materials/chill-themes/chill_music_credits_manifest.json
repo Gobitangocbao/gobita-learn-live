@@ -1,5 +1,5 @@
 {
-  "version": "6.0.0",
+  "version": "7.0.0",
   "count": 16,
   "tracks": [
     {
@@ -231,6 +231,127 @@
       "local_source_file": "catalog/pack-06-chill-themes/audio-chill-curated/sources/16_kevinmacleod_manor.mp3",
       "warmth_ratio": 24928.24,
       "ear_fatigue_2k_5k_pct": 0.0037
+    },
+    {
+      "code": "THM-CHILL-17",
+      "slug": "thm_19_anime_bamboo_fireflies_night",
+      "theme_name_vi": "Đêm Hè Rừng Trúc Đom Đóm & Suối Đá Đèn Lồng Cổ",
+      "track_title": "Calmant",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Calmant' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Calming_2014_FullAlbum",
+      "genre_vi": "Dương Cầm Tĩnh Lặng & Gió Đêm Rừng Trúc + Suối Đá Êm",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-18",
+      "slug": "thm_20_kodak35mm_swiss_alpine_glacier",
+      "theme_name_vi": "Chuyến Tàu Đỏ Dãy Alps Thụy Sĩ & Hồ Băng Ngọc Lam 35mm",
+      "track_title": "Clean Soul",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Clean Soul' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Calming_2014_FullAlbum",
+      "genre_vi": "Độc Tấu Dương Cầm & Dây Ấm Thụy Sĩ + Gió Thung Lũng Tuyết",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-19",
+      "slug": "thm_21_ue5_desert_starry_oasis",
+      "theme_name_vi": "Đài Thiên Văn Ốc Đảo Sa Mạc & Bầu Trời Ngân Hà UE5",
+      "track_title": "Eidolon",
+      "artist": "Scott Buckley",
+      "license": "CC-BY 4.0",
+      "attribution": "'Eidolon' by Scott Buckley (scottbuckley.com.au) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/scott-buckley",
+      "genre_vi": "Hạc & Chuỗi Dây Huyền Ảo Ốc Đảo Đêm + Nước Hồ Thạch Anh",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-20",
+      "slug": "thm_22_chibi_papercraft_lantern_village",
+      "theme_name_vi": "Làng Cổ Tích Giấy Cắt Pop-Up & Đèn Lồng Nấm Chibi 3D",
+      "track_title": "Bliss",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Bliss' from Above the Clouds by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-above-the-clouds",
+      "genre_vi": "Chillhop Giấy Cắt Cổ Tích Ấm Áp + Gió Đồi Cỏ Sớm",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-21",
+      "slug": "thm_23_watercolor_venice_canal_dawn",
+      "theme_name_vi": "Phố Kênh Đào Venice Màu Nước Sớm Mai & Ánh Sương Hồng",
+      "track_title": "Homeward",
+      "artist": "Scott Buckley",
+      "license": "CC-BY 4.0",
+      "attribution": "'Homeward' by Scott Buckley (scottbuckley.com.au) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/scott-buckley",
+      "genre_vi": "Dương Cầm & Dây Ấm Lãng Mạn Venice + Sóng Kênh Nhẹ",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-22",
+      "slug": "thm_24_realistic_scottish_lighthouse_cliffs",
+      "theme_name_vi": "Hải Đăng Vách Đá Sương Mù Scotland & Đồi Hoa Thạch Nam Tím",
+      "track_title": "Immersed",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Immersed' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Mesmerize_2016_FullAlbum",
+      "genre_vi": "Ambient Sâu Lắng Đại Dương Bắc + Sóng Vách Đá Sương Mù",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-23",
+      "slug": "thm_25_hd2d_pixel_clock_greenhouse",
+      "theme_name_vi": "Nhà Kính Đồng Hồ Hơi Nước & Vườn Cúc Nắng Vàng HD-2D",
+      "track_title": "Time to Think",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Time to Think' from City Nights by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-city-nights",
+      "genre_vi": "Lo-Fi Rhodes Cổ Điển Nhịp Đồng Hồ Ấm + Gió Vườn Kính",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-24",
+      "slug": "thm_26_ghibli_lavender_windmill_sunset",
+      "theme_name_vi": "Thung Lũng Cối Xay Gió Hoa Oải Hương & Biển Mây Hồng Ghibli",
+      "track_title": "Dream Culture",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Dream Culture' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Calming_2014_FullAlbum",
+      "genre_vi": "Piano & Pad Mơ Màng Ghibli Chiều Tím + Gió Đồi Oải Hương",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-25",
+      "slug": "thm_27_isometric_hollowtree_bookshop",
+      "theme_name_vi": "Hiệu Sách Cổ Hốc Cây Tuyết Tùng & Đèn Vàng Rừng Mưa 3D",
+      "track_title": "Flying",
+      "artist": "Purrple Cat",
+      "license": "CC-BY 4.0",
+      "attribution": "'Flying' from Above the Clouds by Purrple Cat — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/purrplecat-above-the-clouds",
+      "genre_vi": "Cozy Study Lo-Fi Hiệu Sách Rừng Ấm + Mưa Rừng Thì Thầm",
+      "volume": 3
+    },
+    {
+      "code": "THM-CHILL-26",
+      "slug": "thm_28_solarpunk_zen_lotus_pavilion",
+      "theme_name_vi": "Đình Trà Kính Thạch Anh Trên Hồ Gương Sen Hồng Hoàng Hôn",
+      "track_title": "Meditation Impromptu 01",
+      "artist": "Kevin MacLeod",
+      "license": "CC-BY 4.0",
+      "attribution": "'Meditation Impromptu 01' by Kevin MacLeod (incompetech.com) — Licensed under CC-BY 4.0",
+      "source_url": "https://archive.org/details/Kevin-MacLeod_Calming_2014_FullAlbum",
+      "genre_vi": "Dương Cầm Thiền Tĩnh Tâm Sâu + Nước Suối Trúc Hồ Sen",
+      "volume": 3
     }
-  ]
+  ],
+  "total_suites": 26
 }

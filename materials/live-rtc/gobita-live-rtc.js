@@ -104,7 +104,7 @@
       gain.connect(dst);
       osc.start();
       var tr = dst.stream.getAudioTracks()[0];
-      if (tr) tr.enabled = false;
+      if (tr) tr.enabled = true;
       return { ctx: ctx, osc: osc, gain: gain, dest: dst, track: tr };
     } catch (_) {}
     return null;
@@ -236,11 +236,22 @@
         lastInviteAt: 0,
         inviteBannerOpen: false,
         iceServers: STUN_FALLBACK.slice(),
+        rtcEpoch: 0,
+        iceInitDone: false,
+        iceInitPromise: null,
         transport: 'p2p',
         sfuSessionId: '',
         sfuPc: null,
+        sfuBusy: false,
+        sfuPending: false,
+        sfuPubSeq: 0,
         sfuPublished: {},
         sfuSubscribed: {},
+        sfuMidRole: {},
+        sfuTrackMeta: {},
+        sfuAudioEls: {},
+        sfuVideoStreams: {},
+        stageFrameReady: false,
         audioCtx: null,
         silentAudio: null,
         idleScreen: null,
@@ -294,6 +305,86 @@
     var st = getSt(app);
     st.notice = text ? { text: String(text), kind: kind || 'info', at: nowMs() } : null;
     refreshUi(app);
+  }
+
+  function canLearnerRequestScreen(rtc) {
+    return !!(rtc && rtc.allowStuScreen !== false);
+  }
+
+  function cleanupSfuAudioEntry(st, key) {
+    if (!st || !st.sfuAudioEls || !st.sfuAudioEls[key]) return;
+    var it = st.sfuAudioEls[key];
+    delete st.sfuAudioEls[key];
+    if (it.recGain) { try { it.recGain.disconnect(); } catch (_) {} }
+    if (it.recSrc) { try { it.recSrc.disconnect(); } catch (_) {} }
+    if (it.el) {
+      try { it.el.pause(); } catch (_) {}
+      try { it.el.srcObject = null; } catch (_) {}
+      try { if (it.el.parentNode) it.el.parentNode.removeChild(it.el); } catch (_) {}
+    }
+  }
+
+  function cleanupAllSfuAudio(st) {
+    if (!st || !st.sfuAudioEls) return;
+    Object.keys(st.sfuAudioEls).forEach(function (k) { cleanupSfuAudioEntry(st, k); });
+    st.sfuAudioEls = {};
+  }
+
+  function unlockAudioPlayback(app) {
+    var st = getSt(app);
+    ensureAudioGraph(app);
+    if (st.audioCtx && st.audioCtx.state === 'suspended') {
+      try { st.audioCtx.resume().catch(function () {}); } catch (_) {}
+    }
+    if (st.remoteAudioEl && !st.speakerMuted) {
+      try { st.remoteAudioEl.play().catch(function () {}); } catch (_) {}
+    }
+    Object.keys(st.sfuAudioEls || {}).forEach(function (k) {
+      var it = st.sfuAudioEls[k];
+      if (it && it.el && !it.el.muted) {
+        try {
+          it.el.play().then(function () {
+            if (st.autoplayBlocked) { st.autoplayBlocked = false; refreshUi(app); }
+          }).catch(function () {});
+        } catch (_) {}
+      }
+    });
+  }
+
+  function syncSfuAudioSinks(app) {
+    var st = getSt(app);
+    var rtc = currentRtcMeta(app);
+    var stObj = (app && app.state && app.state.rtStudentsData) || {};
+    var keys = Object.keys(st.sfuAudioEls || {});
+    if (!keys.length) return;
+    keys.forEach(function (k) {
+      var it = st.sfuAudioEls[k];
+      if (!it || !it.el) return;
+      var allowed = true;
+      if (it.uid && it.uid === st.myUid) {
+        allowed = false;
+      } else if (rtc && it.uid && it.uid === rtc.hostUid) {
+        allowed = rtc.hostMicOn !== false;
+      } else if (st.mode === 'host' && it.uid) {
+        var sr = (stObj[it.uid] && stObj[it.uid].rtc) || {};
+        allowed = !!sr.micOn && !isLearnerForceMuted(app, it.uid);
+      } else if (it.uid && rtc && rtc.sfuTracks) {
+        var loc = rtc.sfuTracks[it.uid];
+        allowed = !!(loc && loc.audio);
+      }
+      var shouldMute = !!st.speakerMuted || !allowed;
+      if (it.el.muted !== shouldMute) it.el.muted = shouldMute;
+      if (it.recGain) it.recGain.gain.value = allowed ? 1 : 0;
+      if (!shouldMute && it.el.paused) {
+        try {
+          it.el.play().then(function () {
+            if (st.autoplayBlocked) { st.autoplayBlocked = false; refreshUi(app); }
+          }).catch(function () {
+            if (!st.autoplayBlocked) { st.autoplayBlocked = true; refreshUi(app); }
+          });
+        } catch (_) {}
+      }
+    });
   }
 
   function ensureAudioGraph(app) {
@@ -357,11 +448,15 @@
       return;
     }
     try {
-      var sfuTest = await callWorker(app, 'GET', '/health');
+      var pair = await Promise.all([
+        callWorker(app, 'GET', '/health').catch(function () { return null; }),
+        callWorker(app, 'POST', '/ice', {}).catch(function () { return null; })
+      ]);
+      var sfuTest = pair[0];
+      var iceRes = pair[1];
       if (sfuTest && sfuTest.data && typeof sfuTest.data.r2Configured === 'boolean') {
         st.r2Configured = sfuTest.data.r2Configured;
       }
-      var iceRes = await callWorker(app, 'POST', '/ice', {});
       if (iceRes && iceRes.status === 429 && iceRes.data && iceRes.data.error === 'monthly_cap_reached') {
         st.overCapFallback = true;
         st.transport = 'p2p';
@@ -371,7 +466,7 @@
           : 'Đã chạm khóa an toàn 900 GB/tháng miễn phí ($0 phát sinh phí) — đang dùng cầu nối dự phòng hoặc bấm Chuyển sang Dự phòng Meet / YouTube.', 'warn');
         return;
       }
-      if (iceRes && iceRes.ok && Array.isArray(iceRes.data.iceServers) && iceRes.data.iceServers.length) {
+      if (iceRes && iceRes.ok && Array.isArray(iceRes.data.iceServers)) {
         st.iceServers = iceRes.data.iceServers;
         st.transport = (sfuTest && sfuTest.data && sfuTest.data.sfuConfigured) ? 'sfu' : 'p2p';
         startUsageHeartbeat(app);
@@ -380,6 +475,18 @@
     } catch (_) {}
     st.transport = 'p2p';
     st.iceServers = STUN_FALLBACK.slice();
+  }
+
+  function ensureIceReady(app) {
+    var st = getSt(app);
+    if (st.iceInitDone) return Promise.resolve();
+    if (st.iceInitPromise) return st.iceInitPromise;
+    st.iceInitPromise = initIceAndTransport(app).then(function () {
+      st.iceInitDone = true;
+    }).catch(function () {}).then(function () {
+      st.iceInitPromise = null;
+    });
+    return st.iceInitPromise;
   }
 
   function startUsageHeartbeat(app) {
@@ -526,6 +633,7 @@
     rebuildHostAudioRouting(app);
     syncAllVideoSenders(app);
     bindMediaElements(app);
+    if (st.transport === 'sfu' && !st.busy) syncSfuSession(app).catch(function () {});
     return st.screenTrack;
   }
 
@@ -545,6 +653,7 @@
       rebuildHostAudioRouting(app);
       syncAllVideoSenders(app);
       bindMediaElements(app);
+      if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     }
   }
 
@@ -555,6 +664,7 @@
       stopLocalCamera(app);
       if (st.mode === 'host') await patchHostRtcMeta(app, { hostCamOn: false });
       else scheduleLearnerRtcPush(app);
+      if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
       refreshUi(app);
       return;
     }
@@ -576,6 +686,7 @@
       bindMediaElements(app);
       if (st.mode === 'host') await patchHostRtcMeta(app, { hostCamOn: true, hostBlurOn: !!st.myBlurOn });
       else scheduleLearnerRtcPush(app);
+      if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
       refreshUi(app);
     } catch (_) {
       setNotice(app, en
@@ -664,6 +775,7 @@
       bindMediaElements(app);
     }
     if (st.mode === 'host') await patchHostRtcMeta(app, { hostBlurOn: st.myBlurOn });
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     refreshUi(app);
   }
 
@@ -672,15 +784,19 @@
     return (m.rtc && typeof m.rtc === 'object') ? m.rtc : null;
   }
 
-  async function patchHostRtcMeta(app, partial) {
+  async function patchHostRtcMeta(app, partial, expectedEpoch) {
+    var st = getSt(app);
+    if (expectedEpoch !== undefined && st.rtcEpoch !== expectedEpoch) return;
     var r = app.state && app.state.rt;
     if (!r || r.mode !== 'host' || app.rtEnded()) return;
     var cur = currentRtcMeta(app) || {};
     var next = Object.assign({}, cur, partial, { updatedAt: nowMs() });
     app.setState(function (prev) {
+      if (expectedEpoch !== undefined && getSt(app).rtcEpoch !== expectedEpoch) return {};
       var m0 = prev.rtMetaData || {};
       return { rtMetaData: Object.assign({}, m0, { rtc: next }) };
     });
+    if (expectedEpoch !== undefined && st.rtcEpoch !== expectedEpoch) return;
     await app.rtReq('PATCH', 'rooms/' + r.code + '/meta', { rtc: next }).catch(function () {});
   }
 
@@ -752,7 +868,8 @@
       }
     });
 
-    if (st.hostSpeakerDest) {
+    syncSfuAudioSinks(app);
+    if (st.transport !== 'sfu' && st.hostSpeakerDest) {
       st.remoteAudioStream = st.hostSpeakerDest.stream;
       bindMediaElements(app);
     }
@@ -825,45 +942,104 @@
         try { trs[2].sender.replaceTrack(cTrack).catch(function () {}); } catch (_) {}
       }
     }
+    // Keep warm SFU RTP senders immediately synced via replaceTrack (< 20 ms)
+    if (st.sfuPc && st.sfuPublished) {
+      var sfuAud = (st.myMicOn && st.micTrack && st.micTrack.readyState === 'live')
+        ? st.micTrack
+        : (st.silentAudio && st.silentAudio.track);
+      if (st.sfuPublished.audio && st.sfuPublished.audio.sender && sfuAud && st.sfuPublished.audio.sender.track !== sfuAud) {
+        try { st.sfuPublished.audio.sender.replaceTrack(sfuAud).catch(function () {}); } catch (_) {}
+      }
+      var sfuScr = (st.screenTrack && st.screenTrack.readyState === 'live') ? st.screenTrack : null;
+      if (st.sfuPublished.screen && st.sfuPublished.screen.sender && sfuScr && st.sfuPublished.screen.sender.track !== sfuScr) {
+        try {
+          st.sfuPublished.screen.sender.replaceTrack(sfuScr).then(function () {
+            lockScreenSenderSharp1080p(st.sfuPublished.screen.sender);
+          }).catch(function () {});
+        } catch (_) {}
+      }
+      var sfuCam = (st.myCamOn && st.camOutTrack && st.camOutTrack.readyState === 'live') ? st.camOutTrack : null;
+      if (st.sfuPublished.cam && st.sfuPublished.cam.sender && sfuCam && st.sfuPublished.cam.sender.track !== sfuCam) {
+        try { st.sfuPublished.cam.sender.replaceTrack(sfuCam).catch(function () {}); } catch (_) {}
+      }
+    }
   }
 
   async function syncSfuSession(app) {
     var st = getSt(app);
     var rtc = currentRtcMeta(app);
-    if (!rtc || (!rtc.voiceOn && !rtc.stageOn) || st.transport !== 'sfu' || st.sfuBusy) return;
+    if (!rtc || (!rtc.voiceOn && !rtc.stageOn) || st.transport !== 'sfu') return;
+    if (st.sfuBusy) {
+      st.sfuPending = true;
+      return;
+    }
+    var myEpoch = st.rtcEpoch;
     st.sfuBusy = true;
+    st.sfuPending = false;
     try {
       ensureAudioGraph(app);
       if (!st.sfuPc || !st.sfuSessionId) {
+        cleanupAllSfuAudio(st);
+        st.sfuVideoStreams = {};
         var pc = new RTCPeerConnection({ iceServers: st.iceServers, bundlePolicy: 'max-bundle' });
         st.sfuPc = pc;
         st.sfuPublished = {};
         st.sfuSubscribed = {};
         st.sfuMidRole = {};
+        st.sfuTrackMeta = {};
+        attachIceMonitor(app, pc, '');
         pc.ontrack = function (ev) {
           var tr = ev.track;
           var mid = ev.transceiver ? String(ev.transceiver.mid || '') : '';
-          var role = st.sfuMidRole[mid] || tr.kind;
+          var metaInfo = st.sfuTrackMeta[mid] || { subKey: 'mid_' + (mid || tr.id), uid: '', role: st.sfuMidRole[mid] || tr.kind };
+          var role = metaInfo.role || st.sfuMidRole[mid] || tr.kind;
+          var sinkKey = metaInfo.subKey || ('mid_' + (mid || tr.id));
           if (tr.kind === 'audio') {
-            if (!st.remoteAudioStream) st.remoteAudioStream = new MediaStream();
-            st.remoteAudioStream.addTrack(tr);
+            cleanupSfuAudioEntry(st, sinkKey);
+            var oneStream = new MediaStream([tr]);
+            var aEl = document.createElement('audio');
+            aEl.autoplay = true;
+            aEl.playsInline = true;
+            aEl.setAttribute('data-rt-sfu-audio', sinkKey);
+            aEl.style.display = 'none';
+            aEl.srcObject = oneStream;
+            try { if (document && document.body) document.body.appendChild(aEl); } catch (_) {}
+            var recSrc = null;
+            var recGain = null;
             if (st.mode === 'host' && st.audioCtx) {
               try {
-                var sink = new Audio(); sink.muted = true; sink.srcObject = new MediaStream([tr]); sink.play().catch(function () {});
-                var srcN = st.audioCtx.createMediaStreamSource(new MediaStream([tr]));
-                if (st.hostMasterDest) srcN.connect(st.hostMasterDest);
+                recSrc = st.audioCtx.createMediaStreamSource(oneStream);
+                recGain = st.audioCtx.createGain();
+                recSrc.connect(recGain);
+                if (st.hostMasterDest) recGain.connect(st.hostMasterDest);
               } catch (_) {}
             }
-            bindMediaElements(app);
+            st.sfuAudioEls[sinkKey] = {
+              el: aEl,
+              stream: oneStream,
+              track: tr,
+              uid: metaInfo.uid || '',
+              mid: mid,
+              recSrc: recSrc,
+              recGain: recGain
+            };
+            syncSfuAudioSinks(app);
             refreshUi(app);
           } else if (tr.kind === 'video') {
-            if (role === 'cam') st.remotePipStream = new MediaStream([tr]);
-            else st.remoteStageStream = new MediaStream([tr]);
+            var vStream = new MediaStream([tr]);
+            st.sfuVideoStreams[sinkKey] = vStream;
+            if (role === 'cam') st.remotePipStream = vStream;
+            else st.remoteStageStream = vStream;
             bindMediaElements(app);
             refreshUi(app);
           }
         };
         var sRes = await callWorker(app, 'POST', '/sfu/sessions/new', {});
+        if (st.rtcEpoch !== myEpoch) {
+          try { pc.close(); } catch (_) {}
+          if (st.sfuPc === pc) st.sfuPc = null;
+          return;
+        }
         if (!sRes || !sRes.ok || !sRes.data.sessionId) {
           st.transport = 'p2p';
           try { pc.close(); } catch (_) {}
@@ -873,57 +1049,85 @@
         st.sfuSessionId = String(sRes.data.sessionId);
       }
 
-      // 1. Publish local tracks when needed
+      // 1. Publish local tracks when needed (keep audio transceiver warm across mute/unmute; unique pubSeq for screen/cam)
       var toPub = [];
       if ((st.mode === 'host' && st.micTrack) || (st.mode === 'learner' && st.myMicOn && st.micTrack)) {
         if (!st.sfuPublished.audio) {
+          st.sfuPubSeq = (st.sfuPubSeq || 0) + 1;
           var tA = st.sfuPc.addTransceiver(st.micTrack, { direction: 'sendonly' });
-          toPub.push({ key: 'audio', tr: tA, name: st.myUid + '_audio' });
+          toPub.push({ key: 'audio', tr: tA, name: st.myUid + '_a' + st.sfuPubSeq });
+        } else if (st.sfuPublished.audio.sender && st.sfuPublished.audio.sender.track !== st.micTrack) {
+          try { await st.sfuPublished.audio.sender.replaceTrack(st.micTrack); } catch (_) {}
         }
-      } else if (st.mode === 'learner' && !st.myMicOn && st.sfuPublished.audio) {
-        // Respect Cloudflare 30s silent-track GC: close muted learner track cleanly
-        await callWorker(app, 'PUT', '/sfu/sessions/' + st.sfuSessionId + '/tracks/close', {
-          tracks: [{ mid: st.sfuPublished.audio.mid }], force: false
-        }).catch(function () {});
-        delete st.sfuPublished.audio;
+      } else if (st.sfuPublished.audio && st.sfuPublished.audio.sender) {
+        var silTr = st.silentAudio && st.silentAudio.track;
+        if (silTr && st.sfuPublished.audio.sender.track !== silTr) {
+          try { await st.sfuPublished.audio.sender.replaceTrack(silTr); } catch (_) {}
+        }
       }
-      if (((st.mode === 'host' && rtc.stageOn) || (st.mode === 'learner' && st.myScreenOn)) && st.screenTrack && !st.sfuPublished.screen) {
+
+      var wantScreen = ((st.mode === 'host' && rtc.stageOn) || (st.mode === 'learner' && st.myScreenOn)) && !!st.screenTrack;
+      if (wantScreen && !st.sfuPublished.screen) {
+        st.sfuPubSeq = (st.sfuPubSeq || 0) + 1;
         var tS = st.sfuPc.addTransceiver(st.screenTrack, {
           direction: 'sendonly',
           sendEncodings: SCREEN_ENCODINGS
         });
         lockScreenSenderSharp1080p(tS.sender);
-        toPub.push({ key: 'screen', tr: tS, name: st.myUid + '_screen' });
-      } else if (st.mode === 'learner' && !st.myScreenOn && st.sfuPublished.screen) {
-        await callWorker(app, 'PUT', '/sfu/sessions/' + st.sfuSessionId + '/tracks/close', {
-          tracks: [{ mid: st.sfuPublished.screen.mid }], force: false
-        }).catch(function () {});
+        toPub.push({ key: 'screen', tr: tS, name: st.myUid + '_s' + st.sfuPubSeq });
+      } else if (wantScreen && st.sfuPublished.screen && st.sfuPublished.screen.sender && st.sfuPublished.screen.sender.track !== st.screenTrack) {
+        try {
+          await st.sfuPublished.screen.sender.replaceTrack(st.screenTrack);
+          await lockScreenSenderSharp1080p(st.sfuPublished.screen.sender);
+        } catch (_) {}
+      } else if (!wantScreen && st.sfuPublished.screen) {
+        var oldScrMid = st.sfuPublished.screen.mid;
         delete st.sfuPublished.screen;
+        await callWorker(app, 'PUT', '/sfu/sessions/' + st.sfuSessionId + '/tracks/close', {
+          tracks: [{ mid: oldScrMid }], force: false
+        }).catch(function () {});
+        if (st.rtcEpoch !== myEpoch) return;
       }
-      if (st.myCamOn && st.camOutTrack && !st.sfuPublished.cam) {
+
+      var wantCam = !!(st.myCamOn && st.camOutTrack);
+      if (wantCam && !st.sfuPublished.cam) {
+        st.sfuPubSeq = (st.sfuPubSeq || 0) + 1;
         var tC = st.sfuPc.addTransceiver(st.camOutTrack, { direction: 'sendonly', sendEncodings: CAM_SIMULCAST_ENCODINGS });
-        toPub.push({ key: 'cam', tr: tC, name: st.myUid + '_cam' });
+        toPub.push({ key: 'cam', tr: tC, name: st.myUid + '_c' + st.sfuPubSeq });
+      } else if (wantCam && st.sfuPublished.cam && st.sfuPublished.cam.sender && st.sfuPublished.cam.sender.track !== st.camOutTrack) {
+        try { await st.sfuPublished.cam.sender.replaceTrack(st.camOutTrack); } catch (_) {}
+      } else if (!wantCam && st.sfuPublished.cam) {
+        var oldCamMid = st.sfuPublished.cam.mid;
+        delete st.sfuPublished.cam;
+        await callWorker(app, 'PUT', '/sfu/sessions/' + st.sfuSessionId + '/tracks/close', {
+          tracks: [{ mid: oldCamMid }], force: false
+        }).catch(function () {});
+        if (st.rtcEpoch !== myEpoch) return;
       }
 
       if (toPub.length) {
         var off = await st.sfuPc.createOffer();
         await st.sfuPc.setLocalDescription(off);
+        await waitIceComplete(st.sfuPc, 140);
+        var pubDesc = st.sfuPc.localDescription || off;
         var pubTracks = toPub.map(function (it) {
           return { location: 'local', mid: String(it.tr.mid), trackName: it.name };
         });
         var pRes = await callWorker(app, 'POST', '/sfu/sessions/' + st.sfuSessionId + '/tracks/new', {
-          sessionDescription: { type: off.type, sdp: off.sdp },
+          sessionDescription: { type: pubDesc.type, sdp: pubDesc.sdp },
           tracks: pubTracks
         });
+        if (st.rtcEpoch !== myEpoch || !st.sfuPc) return;
         if (pRes && pRes.ok && pRes.data.sessionDescription) {
           await st.sfuPc.setRemoteDescription(new RTCSessionDescription(pRes.data.sessionDescription));
           toPub.forEach(function (it) {
-            st.sfuPublished[it.key] = { mid: String(it.tr.mid), name: it.name };
+            st.sfuPublished[it.key] = { mid: String(it.tr.mid), name: it.name, sender: it.tr.sender };
             if (it.key === 'screen' && it.tr && it.tr.sender) lockScreenSenderSharp1080p(it.tr.sender);
           });
         }
       }
 
+      if (st.rtcEpoch !== myEpoch) return;
       var myLoc = {
         sid: st.sfuSessionId,
         audio: (st.sfuPublished.audio && st.sfuPublished.audio.name) || '',
@@ -931,7 +1135,8 @@
         cam: (st.sfuPublished.cam && st.sfuPublished.cam.name) || ''
       };
       if (st.mode === 'host') {
-        var map = Object.assign({}, rtc.sfuTracks || {});
+        rtc = currentRtcMeta(app) || rtc;
+        var map = {};
         map[st.myUid] = myLoc;
         var stObj = (app.state && app.state.rtStudentsData) || {};
         Object.keys(stObj).forEach(function (u) {
@@ -945,16 +1150,34 @@
               screen: allowScreen ? (sr.sfu.screen || '') : '',
               cam: allowAudio ? (sr.sfu.cam || '') : ''
             };
-          } else delete map[u];
+          }
         });
-        await patchHostRtcMeta(app, { sfuTracks: map });
+        if (JSON.stringify(map) !== JSON.stringify(rtc.sfuTracks || {})) {
+          await patchHostRtcMeta(app, { sfuTracks: map }, myEpoch);
+          if (st.rtcEpoch !== myEpoch) return;
+        }
+        rtc = currentRtcMeta(app) || Object.assign({}, rtc, { sfuTracks: map });
       } else {
+        var prevSfuJson = JSON.stringify(st._lastLearnerSfu || null);
         st._lastLearnerSfu = myLoc;
-        scheduleLearnerRtcPush(app);
+        scheduleLearnerRtcPush(app, null, toPub.length > 0 || JSON.stringify(myLoc) !== prevSfuJson);
       }
 
+      // Prune ended audio tracks or old session IDs when a peer reloaded (F5)
+      var remMap = (rtc && rtc.sfuTracks) || {};
+      Object.keys(st.sfuAudioEls || {}).forEach(function (k) {
+        var it = st.sfuAudioEls[k];
+        if (!it) return;
+        var ended = !!(it.track && it.track.readyState === 'ended');
+        var peerLoc = it.uid ? remMap[it.uid] : null;
+        var sidChanged = !!(peerLoc && peerLoc.sid && k.indexOf(peerLoc.sid + ':') !== 0);
+        if (ended || sidChanged) {
+          cleanupSfuAudioEntry(st, k);
+          delete st.sfuSubscribed[k];
+        }
+      });
+
       // 2. Subscribe to remote tracks listed in meta.rtc.sfuTracks
-      var remMap = rtc.sfuTracks || {};
       var reqRem = [];
       Object.keys(remMap).forEach(function (u) {
         if (u === st.myUid) return;
@@ -965,7 +1188,7 @@
           if (!tName) return;
           var subKey = loc.sid + ':' + tName;
           if (!st.sfuSubscribed[subKey]) {
-            reqRem.push({ subKey: subKey, role: role, sessionId: loc.sid, trackName: tName });
+            reqRem.push({ subKey: subKey, uid: u, role: role, sessionId: loc.sid, trackName: tName });
           }
         });
       });
@@ -977,27 +1200,60 @@
               : { location: 'remote', sessionId: r.sessionId, trackName: r.trackName };
           })
         });
+        if (st.rtcEpoch !== myEpoch || !st.sfuPc) return;
         if (rRes && rRes.ok) {
           var retTracks = Array.isArray(rRes.data.tracks) ? rRes.data.tracks : [];
+          var hasTransientErr = false;
           reqRem.forEach(function (r, idx) {
-            st.sfuSubscribed[r.subKey] = true;
-            if (retTracks[idx] && retTracks[idx].mid !== undefined) {
-              st.sfuMidRole[String(retTracks[idx].mid)] = r.role;
+            var ti = retTracks[idx];
+            if (ti && !ti.errorCode && ti.mid !== undefined && String(ti.mid) !== '') {
+              st.sfuSubscribed[r.subKey] = true;
+              var midStr = String(ti.mid);
+              st.sfuMidRole[midStr] = r.role;
+              st.sfuTrackMeta[midStr] = { subKey: r.subKey, uid: r.uid, role: r.role };
+            } else {
+              delete st.sfuSubscribed[r.subKey];
+              hasTransientErr = true;
             }
           });
           if (rRes.data.requiresImmediateRenegotiation && rRes.data.sessionDescription) {
             await st.sfuPc.setRemoteDescription(new RTCSessionDescription(rRes.data.sessionDescription));
             var rAns = await st.sfuPc.createAnswer();
             await st.sfuPc.setLocalDescription(rAns);
+            await waitIceComplete(st.sfuPc, 140);
+            var subAns = st.sfuPc.localDescription || rAns;
             await callWorker(app, 'PUT', '/sfu/sessions/' + st.sfuSessionId + '/renegotiate', {
-              sessionDescription: { type: rAns.type, sdp: rAns.sdp }
+              sessionDescription: { type: subAns.type, sdp: subAns.sdp }
             });
+          }
+          if (hasTransientErr && st.rtcEpoch === myEpoch) {
+            st.sfuRetryCount = (st.sfuRetryCount || 0) + 1;
+            if (st.sfuRetryCount <= 18) {
+              clearTimeout(st.sfuRetryTimer);
+              st.sfuRetryTimer = setTimeout(function () {
+                st.sfuRetryTimer = null;
+                if (st.rtcEpoch === myEpoch) syncSfuSession(app).catch(function () {});
+              }, 320);
+            }
+          } else {
+            st.sfuRetryCount = 0;
+            clearTimeout(st.sfuRetryTimer);
+            st.sfuRetryTimer = null;
           }
         }
       }
+      syncSfuAudioSinks(app);
+      bindMediaElements(app);
     } catch (_) {
     } finally {
       st.sfuBusy = false;
+      if (st.sfuPending && st.rtcEpoch === myEpoch) {
+        st.sfuPending = false;
+        var rtcNext = currentRtcMeta(app);
+        if (rtcNext && (rtcNext.voiceOn || rtcNext.stageOn) && st.transport === 'sfu') {
+          setTimeout(function () { syncSfuSession(app).catch(function () {}); }, 10);
+        }
+      }
     }
   }
 
@@ -1233,12 +1489,20 @@
       } catch (_) {}
     }
     if (!rtc || (!rtc.voiceOn && !rtc.stageOn)) {
+      clearTimeout(st.sfuRetryTimer);
+      st.sfuRetryTimer = null;
+      st.sfuRetryCount = 0;
+      cleanupAllSfuAudio(st);
+      st.sfuVideoStreams = {};
+      st.stageFrameReady = false;
       if (st.sfuPc) {
-      try { st.sfuPc.close(); } catch (_) {}
-      st.sfuPc = null;
-      st.sfuSessionId = '';
-    }
-    if (st.learnerPc) {
+        try { st.sfuPc.close(); } catch (_) {}
+        st.sfuPc = null;
+        st.sfuSessionId = '';
+        st.sfuPublished = {};
+        st.sfuSubscribed = {};
+      }
+      if (st.learnerPc) {
         try { st.learnerPc.close(); } catch (_) {}
         st.learnerPc = null;
         st.learnerAppliedRev = 0;
@@ -1246,6 +1510,9 @@
         st.remotePipStream = null;
         st.remoteAudioStream = null;
       }
+      st.remoteStageStream = null;
+      st.remotePipStream = null;
+      bindMediaElements(app);
       if (st.myMicOn || st.pttHolding) {
         forceLocalLearnerMute(app, '');
       }
@@ -1316,7 +1583,10 @@
     }
 
     // 3. Negotiate SFU or Star-Bridge WebRTC Answer
-    if (!st.iceInitDone && workerUrlOf(app)) { st.iceInitDone = true; await initIceAndTransport(app); }
+    if (workerUrlOf(app)) await ensureIceReady(app);
+    if (rtc.transport === 'sfu' && workerUrlOf(app) && !st.overCapFallback) {
+      st.transport = 'sfu';
+    }
     if (st.transport === 'sfu') { await syncSfuSession(app); return; }
     var myOffer = rtc.peers && st.myUid ? rtc.peers[st.myUid] : null;
     if (!myOffer || !myOffer.sdp || !Number(myOffer.rev)) return;
@@ -1399,15 +1669,16 @@
     if (st.micTrack) st.micTrack.enabled = false;
     syncAllVideoSenders(app);
     scheduleLearnerRtcPush(app);
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     if (msg) setNotice(app, msg, 'info');
     else refreshUi(app);
   }
 
-  function scheduleLearnerRtcPush(app, sigOverride) {
+  function scheduleLearnerRtcPush(app, sigOverride, immediate) {
     var st = getSt(app);
     if (sigOverride) st._lastLearnerSig = sigOverride;
     clearTimeout(st.myPushTimer);
-    st.myPushTimer = setTimeout(function () {
+    var flush = function () {
       var r = app.state && app.state.rt;
       if (!r || r.mode !== 'learner' || app.rtEnded()) return;
       var payload = {
@@ -1424,7 +1695,9 @@
       if (st._lastLearnerSig) payload.sig = st._lastLearnerSig;
       if (st._lastLearnerSfu) payload.sfu = st._lastLearnerSfu;
       app.rtMine({ rtc: payload }).catch(function () {});
-    }, 35);
+    };
+    if (immediate) flush();
+    else st.myPushTimer = setTimeout(flush, 35);
   }
 
   /* ── Host Actions ── */
@@ -1432,23 +1705,29 @@
     var st = getSt(app);
     var en = app.state.lang === 'en';
     if (st.busy) return;
+    var myEpoch = (st.rtcEpoch = (st.rtcEpoch || 0) + 1);
     st.busy = withScreen ? 'stage' : 'voice';
     st.hostSessionBooted = true;
     st._cleanedStaleHostMeta = true;
-    refreshUi(app);
+    unlockAudioPlayback(app);
     try {
-      await initIceAndTransport(app);
+      // T-645 (Q230 = A · 1a): Call getDisplayMedia at 0 ms SYNCHRONOUSLY inside click gesture while pre-warming ICE, Mic & Auth in parallel!
+      var screenTask = withScreen ? acquireDisplayScreen(app) : Promise.resolve(null);
+      var iceTask = ensureIceReady(app);
       st.myMicOn = true;
-      try {
-        await acquireMic(app);
+      var micTask = acquireMic(app).then(function () {
         if (st.micTrack) st.micTrack.enabled = true;
-      } catch (_) {
+      }).catch(function () {
         st.myMicOn = false;
-      }
-      if (withScreen) {
-        await acquireDisplayScreen(app);
-      }
-      var a = await app.rtToken();
+      });
+      var tokTask = app.rtToken();
+      refreshUi(app);
+
+      await screenTask;
+      if (st.rtcEpoch !== myEpoch) return;
+      await Promise.all([iceTask, micTask]);
+      var a = await tokTask;
+      if (st.rtcEpoch !== myEpoch) return;
       st.myUid = a.uid;
       var cur = currentRtcMeta(app) || {};
       var nextRtc = Object.assign({}, cur, {
@@ -1469,13 +1748,24 @@
         peers: cur.peers || {},
         updatedAt: nowMs()
       });
-      // Suppress autoMeet while In-Room Voice is active so learners have 0% double-audio echo
-      await app.rtReq('PATCH', 'rooms/' + app.state.rt.code + '/meta', { rtc: nextRtc, autoMeet: false, meetStage: false });
+      // Update local state immediately so syncSfuSession can publish SFU tracks BEFORE/WITH the initial Firebase PATCH (1-pass learner connect!)
       app.setState(function (prev) {
-        return { rtMetaData: Object.assign({}, prev.rtMetaData || {}, { rtc: nextRtc, autoMeet: false, meetStage: false }), rtStreamBarCollapsed: true };
+        if (st.rtcEpoch !== myEpoch) return {};
+        return { rtMetaData: Object.assign({}, prev.rtMetaData || {}, { rtc: nextRtc, backupMode: false, autoMeet: false, meetStage: false }), rtStreamBarCollapsed: true };
       });
       rebuildHostAudioRouting(app);
-      await ensureHostPeersConnected(app);
+      if (st.transport === 'sfu') {
+        await syncSfuSession(app);
+        if (st.rtcEpoch !== myEpoch) return;
+        nextRtc = currentRtcMeta(app) || nextRtc;
+      }
+      // Suppress backupMode / autoMeet while In-Room Voice is active so learners have 0% double-audio echo
+      await app.rtReq('PATCH', 'rooms/' + app.state.rt.code + '/meta', { rtc: nextRtc, backupMode: false, autoMeet: false, meetStage: false });
+      if (st.rtcEpoch !== myEpoch) return;
+      if (st.transport !== 'sfu') {
+        await ensureHostPeersConnected(app);
+      }
+      if (st.rtcEpoch !== myEpoch) return;
       if (st.autoRecOnStart && !st.recActive) {
         await hostStartRecording(app);
       } else {
@@ -1484,6 +1774,14 @@
           : (en ? 'In-Room Voice & Mic Control is ON.' : 'Đã bật Âm thanh & Điều khiển Mic ngay trong phòng học.'), 'info');
       }
     } catch (err) {
+      if (st.micStream && !(currentRtcMeta(app) && currentRtcMeta(app).voiceOn)) {
+        try { st.micStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+        st.micStream = null;
+        st.micTrack = null;
+        st.myMicOn = false;
+        clearInterval(st.meterTimer);
+        st.meterTimer = null;
+      }
       var code = String((err && err.message) || '');
       if (code === 'mobile_no_display_media') {
         setNotice(app, en
@@ -1510,6 +1808,8 @@
   async function hostStopAllRtc(app, switchToBackup) {
     var st = getSt(app);
     var en = app.state.lang === 'en';
+    st.rtcEpoch = (st.rtcEpoch || 0) + 1;
+    st.sfuPending = false;
     st.hostSessionBooted = false;
     if (st.recActive) {
       await hostStopRecording(app);
@@ -1526,33 +1826,70 @@
     st.meterTimer = null;
     Object.keys(st.hostPeers || {}).forEach(function (u) { closeHostPeer(st.hostPeers[u]); });
     st.hostPeers = {};
+    clearTimeout(st.sfuRetryTimer);
+    st.sfuRetryTimer = null;
+    st.sfuRetryCount = 0;
+    cleanupAllSfuAudio(st);
+    st.sfuVideoStreams = {};
+    if (st.sfuPc) {
+      try { st.sfuPc.close(); } catch (_) {}
+      st.sfuPc = null;
+      st.sfuSessionId = '';
+      st.sfuPublished = {};
+      st.sfuSubscribed = {};
+      st.sfuMidRole = {};
+      st.sfuTrackMeta = {};
+    }
     var r = app.state && app.state.rt;
     if (r && r.mode === 'host' && !app.rtEnded()) {
+      var s = app.state || {};
+      var meta = s.rtMetaData || {};
+      var ts = nowMs();
       var patch = {
         rtc: {
           voiceOn: false,
           stageOn: false,
           voiceMode: (currentRtcMeta(app) && currentRtcMeta(app).voiceMode) || 'open',
           muteAllSeq: Number((currentRtcMeta(app) && currentRtcMeta(app).muteAllSeq) || 0) + 1,
+          sfuTracks: {},
           peers: {},
-          updatedAt: nowMs()
+          updatedAt: ts
         }
       };
+      var validMeet = String(meta.meet || '').trim();
+      var finalYt = /^[\w-]{11}$/.test(String(meta.yt || '')) ? String(meta.yt) : '';
       if (switchToBackup) {
+        var rawMeetDraft = s.rtMeetDraft !== undefined ? String(s.rtMeetDraft).trim() : validMeet;
+        if (!rawMeetDraft) validMeet = '';
+        else if (/^https:\/\/meet\.google\.com\/[\w-]+/i.test(rawMeetDraft)) validMeet = rawMeetDraft;
+        if (s.rtYtDraft !== undefined) {
+          var rawYtDraft = String(s.rtYtDraft).trim();
+          finalYt = rawYtDraft ? (typeof app.rtYtId === 'function' ? app.rtYtId(rawYtDraft) : '') : '';
+        }
+        if (validMeet && typeof app.rtLastMeet === 'function') app.rtLastMeet(validMeet);
+        patch.backupMode = true;
+        patch.backupSeq = ts;
         patch.autoMeet = true;
+        patch.meet = validMeet;
+        patch.yt = finalYt;
+        patch.meetStage = !!(validMeet && (meta.meetStage || !finalYt));
       }
-      await app.rtReq('PATCH', 'rooms/' + r.code + '/meta', patch).catch(function () {});
       app.setState(function (prev) {
         return {
           rtMetaData: Object.assign({}, prev.rtMetaData || {}, patch),
-          ...(switchToBackup ? { rtStreamBarCollapsed: false } : {})
+          ...(switchToBackup ? {
+            rtStreamBarCollapsed: false,
+            rtMeetDraft: validMeet,
+            rtYtDraft: finalYt ? ('https://youtu.be/' + finalYt) : ''
+          } : {})
         };
       });
+      await app.rtReq('PATCH', 'rooms/' + r.code + '/meta', patch).catch(function () {});
     }
     if (switchToBackup) {
       setNotice(app, en
-        ? 'Switched to Backup mode (YouTube Live / Google Meet). Paste or open your backup links below.'
-        : 'Đã chuyển sang chế độ Dự phòng (YouTube Live / Google Meet) bên dưới.', 'info');
+        ? 'Switched class to Backup mode (YouTube Live / Google Meet) below.'
+        : 'Đã chuyển toàn bộ lớp sang chế độ Dự phòng (YouTube Live / Google Meet) bên dưới.', 'info');
     } else {
       setNotice(app, null);
     }
@@ -1561,6 +1898,7 @@
 
   async function hostToggleMic(app) {
     var st = getSt(app);
+    unlockAudioPlayback(app);
     if (!st.myMicOn) {
       try {
         st.myMicOn = true;
@@ -1573,12 +1911,15 @@
       st.myMicOn = false;
       if (st.micTrack) st.micTrack.enabled = false;
     }
+    syncAllVideoSenders(app);
     rebuildHostAudioRouting(app);
     await patchHostRtcMeta(app, { hostMicOn: st.myMicOn });
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     refreshUi(app);
   }
 
   async function hostMuteAll(app) {
+    var st = getSt(app);
     var cur = currentRtcMeta(app) || {};
     var nextSeq = Number(cur.muteAllSeq || 0) + 1;
     var stObj = (app.state && app.state.rtStudentsData) || {};
@@ -1587,12 +1928,14 @@
     Object.keys(stObj).forEach(function (u) { mutedMap[u] = ts; });
     await patchHostRtcMeta(app, { muteAllSeq: nextSeq, mutedUids: mutedMap, invitedUids: {} });
     rebuildHostAudioRouting(app);
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     var en = app.state.lang === 'en';
     setNotice(app, en ? 'Muted all learner microphones.' : 'Đã tắt mic toàn bộ học viên trong lớp.', 'info');
   }
 
   async function hostMuteLearner(app, uid) {
     if (!uid) return;
+    var st = getSt(app);
     var cur = currentRtcMeta(app) || {};
     var mutedMap = Object.assign({}, cur.mutedUids || {});
     var invMap = Object.assign({}, cur.invitedUids || {});
@@ -1600,6 +1943,7 @@
     delete invMap[uid];
     await patchHostRtcMeta(app, { mutedUids: mutedMap, invitedUids: invMap });
     rebuildHostAudioRouting(app);
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     refreshUi(app);
   }
 
@@ -1616,12 +1960,14 @@
 
   async function hostSetVoiceMode(app, vmode) {
     if (vmode !== 'open' && vmode !== 'ptt' && vmode !== 'hand') return;
+    var st = getSt(app);
     var patch = { voiceMode: vmode };
     if (vmode === 'hand') {
       patch.invitedUids = {};
     }
     await patchHostRtcMeta(app, patch);
     rebuildHostAudioRouting(app);
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     refreshUi(app);
   }
 
@@ -1635,6 +1981,7 @@
       approvedScreenUid: uid,
       approvedScreenAt: nowMs()
     });
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     refreshUi(app);
   }
 
@@ -1650,6 +1997,7 @@
     });
     syncAllVideoSenders(app);
     bindMediaElements(app);
+    if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
     refreshUi(app);
   }
 
@@ -1672,6 +2020,7 @@
         }).then(function () {
           syncAllVideoSenders(app);
           bindMediaElements(app);
+          if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
           refreshUi(app);
         });
         return;
@@ -2074,7 +2423,7 @@
       var sr = (stObj[uid] && stObj[uid].rtc) || {};
       if (p && p.remoteAudioStream && sr.micOn && !isLearnerForceMuted(app, uid)) n++;
     });
-    if (st.transport === 'sfu' && st.remoteAudioStream && st.remoteAudioStream.getAudioTracks().length) {
+    if (st.transport === 'sfu' && ((st.remoteAudioStream && st.remoteAudioStream.getAudioTracks().length) || Object.keys(st.sfuAudioEls || {}).length > 0)) {
       Object.keys(stObj).forEach(function (uid) {
         var sr = (stObj[uid] && stObj[uid].rtc) || {};
         if (sr.micOn && !isLearnerForceMuted(app, uid)) n++;
@@ -2083,12 +2432,21 @@
     return n;
   }
 
+  function resolveSfuVideoStream(st, rtc, ownerUid, role) {
+    if (!st || !st.sfuVideoStreams || !rtc || !rtc.sfuTracks || !ownerUid) return null;
+    var loc = rtc.sfuTracks[ownerUid];
+    if (!loc || !loc.sid || !loc[role]) return null;
+    return st.sfuVideoStreams[loc.sid + ':' + loc[role]] || null;
+  }
+
   function syncRecorderSourceVideos(app) {
     var st = getSt(app);
     if (!st.recActive) return;
     var rtc = currentRtcMeta(app) || {};
     var presUid = (rtc.presenterUid && rtc.presenterUid !== st.myUid) ? String(rtc.presenterUid) : '';
-    var stuStage = (presUid && st.hostPeers && st.hostPeers[presUid] && st.hostPeers[presUid].remoteStageStream) || null;
+    var stuStage = (presUid && st.hostPeers && st.hostPeers[presUid] && st.hostPeers[presUid].remoteStageStream)
+      || (presUid ? resolveSfuVideoStream(st, rtc, presUid, 'screen') : null)
+      || null;
     var targetStage = stuStage || st.screenStream || st.remoteStageStream || null;
     if (st.recStageVid) {
       if (targetStage && st.recStageVid.srcObject !== targetStage) {
@@ -2518,6 +2876,7 @@
         return;
       }
       try {
+        unlockAudioPlayback(app);
         st._myUnmutedAt = nowMs();
         st.myMicOn = true;
         st.pttHolding = !!fromPtt;
@@ -2526,7 +2885,12 @@
         await acquireMic(app);
         if (st.micTrack) st.micTrack.enabled = true;
         syncAllVideoSenders(app);
-        scheduleLearnerRtcPush(app);
+        if (st.transport === 'sfu') {
+          await syncSfuSession(app);
+          scheduleLearnerRtcPush(app, null, true);
+        } else {
+          scheduleLearnerRtcPush(app);
+        }
         refreshUi(app);
       } catch (_) {
         st.myMicOn = false;
@@ -2541,6 +2905,7 @@
       if (st.micTrack) st.micTrack.enabled = false;
       syncAllVideoSenders(app);
       scheduleLearnerRtcPush(app);
+      if (st.transport === 'sfu') syncSfuSession(app).catch(function () {});
       refreshUi(app);
     }
   }
@@ -2657,19 +3022,35 @@
     var st = getSt(app);
     var rtc = currentRtcMeta(app) || {};
     var presUid = (rtc.presenterUid && rtc.presenterUid !== st.myUid) ? String(rtc.presenterUid) : '';
+    var sfuRemoteStage = null;
+    if (st.transport === 'sfu') {
+      var targetPresUid = String(rtc.presenterUid || rtc.hostUid || '');
+      sfuRemoteStage = resolveSfuVideoStream(st, rtc, targetPresUid, 'screen')
+        || resolveSfuVideoStream(st, rtc, String(rtc.hostUid || ''), 'screen');
+    }
     if (st.stageVideoEl) {
       var stgStream = st.mode === 'host'
         ? st.screenStream
-        : ((rtc.presenterUid === st.myUid && st.myScreenOn && st.screenStream) ? st.screenStream : st.remoteStageStream);
+        : ((rtc.presenterUid === st.myUid && st.myScreenOn && st.screenStream) ? st.screenStream : (sfuRemoteStage || st.remoteStageStream));
       if (stgStream && st.stageVideoEl.srcObject !== stgStream) {
+        st.stageFrameReady = false;
         st.stageVideoEl.srcObject = stgStream;
         st.stageVideoEl.play().catch(function () {});
       } else if (!stgStream && st.stageVideoEl.srcObject) {
+        st.stageFrameReady = false;
         st.stageVideoEl.srcObject = null;
+      }
+      if (stgStream && !st.stageFrameReady && st.stageVideoEl.readyState >= 2 && st.stageVideoEl.videoWidth > 0) {
+        st.stageFrameReady = true;
       }
     }
     if (st.pipVideoEl) {
-      var pipStream = st.mode === 'host' ? st.camOutStream : (st.myCamOn && st.camOutStream ? st.camOutStream : st.remotePipStream);
+      var sfuHostCam = (st.transport === 'sfu' && rtc.hostCamOn && rtc.hostUid)
+        ? resolveSfuVideoStream(st, rtc, String(rtc.hostUid), 'cam')
+        : null;
+      var pipStream = st.mode === 'host'
+        ? st.camOutStream
+        : (st.myCamOn && st.camOutStream ? st.camOutStream : (rtc.hostCamOn ? (sfuHostCam || st.remotePipStream) : null));
       if (pipStream && st.pipVideoEl.srcObject !== pipStream) {
         st.pipVideoEl.srcObject = pipStream;
         st.pipVideoEl.play().catch(function () {});
@@ -2678,14 +3059,17 @@
       }
     }
     if (st.hostPreviewEl) {
-      var stuRemoteStage = (presUid && st.hostPeers && st.hostPeers[presUid] && st.hostPeers[presUid].remoteStageStream) || null;
+      var stuRemoteStage = (presUid && st.hostPeers && st.hostPeers[presUid] && st.hostPeers[presUid].remoteStageStream)
+        || (presUid ? resolveSfuVideoStream(st, rtc, presUid, 'screen') : null)
+        || null;
       var prevStream = stuRemoteStage || st.screenStream || st.camOutStream;
       if (prevStream && st.hostPreviewEl.srcObject !== prevStream) {
         st.hostPreviewEl.srcObject = prevStream;
         st.hostPreviewEl.play().catch(function () {});
       }
     }
-    if (st.remoteAudioEl) {
+    syncSfuAudioSinks(app);
+    if (st.remoteAudioEl && st.transport !== 'sfu') {
       st.remoteAudioEl.muted = !!st.speakerMuted;
       if (st.remoteAudioStream && st.remoteAudioEl.srcObject !== st.remoteAudioStream) {
         st.remoteAudioEl.srcObject = st.remoteAudioStream;
@@ -2709,6 +3093,9 @@
     st.lastForceMuteAt = 0;
     st.lastInviteAt = 0;
     st.inviteBannerOpen = false;
+    if (workerUrlOf(app)) {
+      ensureIceReady(app); // Pre-warm ICE + SFU transport immediately on room entry (<0.1s stage picker later!)
+    }
     if (st.mode === 'learner') {
       bindKeyboardPtt(app);
     } else if (st.mode === 'host') {
@@ -2723,6 +3110,8 @@
   function onRoomLeave(app, keepObj) {
     var st = app && app._gbRtcState;
     if (!st) return;
+    st.rtcEpoch = (st.rtcEpoch || 0) + 1;
+    st.sfuPending = false;
     unbindKeyboardPtt(app);
     clearInterval(st.meterTimer); st.meterTimer = null;
     clearInterval(st.camBlurTimer); st.camBlurTimer = null;
@@ -2755,10 +3144,22 @@
     }
     Object.keys(st.hostPeers || {}).forEach(function (u) { closeHostPeer(st.hostPeers[u]); });
     st.hostPeers = {};
+    clearTimeout(st.sfuRetryTimer);
+    st.sfuRetryTimer = null;
+    st.sfuRetryCount = 0;
+    cleanupAllSfuAudio(st);
+    st.sfuVideoStreams = {};
+    st.stageFrameReady = false;
+    st.iceInitDone = false;
+    st.iceInitPromise = null;
     if (st.sfuPc) {
       try { st.sfuPc.close(); } catch (_) {}
       st.sfuPc = null;
       st.sfuSessionId = '';
+      st.sfuPublished = {};
+      st.sfuSubscribed = {};
+      st.sfuMidRole = {};
+      st.sfuTrackMeta = {};
     }
     if (st.learnerPc) {
       try { st.learnerPc.close(); } catch (_) {}
@@ -3050,10 +3451,10 @@
             }, app.ico('monitor', 14), h('span', null, en ? 'Switch shared window/screen' : 'Đổi cửa sổ / màn chiếu')) : null,
             active ? h('button', {
               type: 'button',
-              'data-rt': 'rtc-cam-toggle',
+              'data-rt': 'rtc-modal-cam-toggle',
               onClick: function () { toggleLocalCamera(app); },
               style: btnStyle(st.myCamOn ? '#3A2C22' : '#FCFAF6', st.myCamOn ? '#F2CE73' : '#3A2C22', '7px 12px', '11.5px', _bD)
-            }, app.ico('camera', 14), h('span', null, st.myCamOn ? (en ? 'Corner Cam: ON' : 'Cam góc nhỏ: Đang bật') : (en ? 'Turn on Corner Cam' : 'Bật Cam góc nhỏ'))) : null,
+            }, app.ico('camera', 14), h('span', null, st.myCamOn ? (en ? 'Teacher Cam: ON' : 'Hình GV: Đang bật') : (en ? 'Turn on Teacher Cam' : 'Bật hình GV'))) : null,
             active && st.myCamOn ? h('button', {
               type: 'button',
               'data-rt': 'rtc-blur-toggle',
@@ -3085,18 +3486,18 @@
           )
         ),
 
-        // Section 2: Learner Secondary Button Visibility & Mic Lock
+        // Section 2: Learner Controls & Mic Lock
         h('div', { style: { background: '#EDE4D8', borderRadius: '14px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '8px' } },
           h('span', { style: { fontSize: '10.5px', fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', color: '#6B5044' } },
-            en ? '2 · Learner Controls (Hidden on learner screen until turned ON)' : '2 · Bật/Ẩn nút phụ trên màn Học viên (Mặc định TẮT chống ấn nhầm)'),
+            en ? '2 · Learner Controls (Default: 3 clean buttons — Mic · Share Screen · Fullscreen)' : '2 · Quyền trên màn Học viên (Mặc định 3 nút gọn: Bật Mic · Chia sẻ màn hình · Toàn màn hình)'),
           switchRow(
             'rtc-perm-screen',
-            !!rtc.allowStuScreen,
-            'Hiện nút "Xin chiếu màn sửa bài" cho Học viên',
-            'Show "Share screen for review" button to Learners',
-            'Tắt = ẩn sạch nút chiếu màn trên máy học viên; Bật = học viên được bấm xin chiếu bài.',
-            'OFF = hidden on learner screen; ON = learners see the button to request screen sharing.',
-            function () { patchHostRtcMeta(app, { allowStuScreen: !rtc.allowStuScreen }); }
+            canLearnerRequestScreen(rtc),
+            'Hiện nút "Chia sẻ màn hình" cho Học viên',
+            'Show "Share Screen" button to Learners',
+            'Mặc định BẬT để học viên biết bấm xin chia sẻ màn hình; Tắt nếu muốn khóa hẳn nút này.',
+            'Default ON so learners can request screen sharing; turn OFF to hide this button completely.',
+            function () { patchHostRtcMeta(app, { allowStuScreen: !canLearnerRequestScreen(rtc) }); }
           ),
           switchRow(
             'rtc-perm-pointer',
@@ -3150,12 +3551,12 @@
               style: btnStyle('#FCFAF6', '#3A2C22', '6px 13px', '11px', _bD)
             }, en ? 'Save YouTube' : 'Lưu YouTube')
           ),
-          active ? h('button', {
+          h('button', {
             type: 'button',
             'data-rt': 'rtc-switch-backup',
             onClick: function () { st.toolsModalOpen = false; hostStopAllRtc(app, true); },
             style: btnStyle('#3A2C22', '#F2CE73', '8px 14px', '11.5px', 'none')
-          }, app.ico('link', 13), h('span', null, en ? 'Switch Class to Backup (Google Meet / YouTube) Now' : 'Chuyển cả lớp sang Dự phòng (Google Meet / YouTube)')) : null
+          }, app.ico('link', 13), h('span', null, en ? 'Switch Class to Backup (Google Meet / YouTube) Now' : 'Chuyển cả lớp sang Dự phòng (Google Meet / YouTube)'))
         )
       )
     );
@@ -3357,7 +3758,7 @@
       }
     });
 
-    var activeExtrasCount = (st.myCamOn ? 1 : 0) + (st.laserModeOn ? 1 : 0) + (rtc.allowStuScreen ? 1 : 0) + (rtc.allowStuPointer ? 1 : 0) + (vmode === 'hand' ? 1 : 0);
+    var activeExtrasCount = (st.laserModeOn ? 1 : 0) + (!canLearnerRequestScreen(rtc) ? 1 : 0) + (rtc.allowStuPointer ? 1 : 0) + (vmode === 'hand' ? 1 : 0);
 
     return h('div', {
       'data-rt': 'rtc-host-bar',
@@ -3497,6 +3898,13 @@
               style: { width: '28px', height: '6px', borderRadius: '99px', background: '#52382B', overflow: 'hidden', display: 'inline-block' }
             }, h('span', { style: { display: 'block', height: '100%', width: Math.max(14, st.micLevel) + '%', background: '#F2CE73' } })) : null
           ),
+          h('button', {
+            type: 'button',
+            'data-rt': 'rtc-cam-toggle',
+            'data-cam-on': st.myCamOn ? '1' : '0',
+            onClick: function () { toggleLocalCamera(app); },
+            style: btnStyle(st.myCamOn ? '#3A2C22' : '#FCFAF6', st.myCamOn ? '#F2CE73' : '#3A2C22', '7px 13px', '11.5px', st.myCamOn ? 'none' : _bD)
+          }, app.ico('camera', 14), h('span', null, st.myCamOn ? (en ? 'Teacher Cam: ON' : 'Hình GV: Đang bật') : (en ? 'Teacher Cam' : 'Bật hình GV'))),
           h('button', {
             type: 'button',
             'data-rt': 'rtc-mute-all',
@@ -3903,7 +4311,7 @@
             onClick: function () {
               st.speakerMuted = false;
               st.autoplayBlocked = false;
-              ensureAudioGraph(app);
+              unlockAudioPlayback(app);
               bindMediaElements(app);
               refreshUi(app);
             },
@@ -3929,13 +4337,13 @@
             'data-rt': 'rtc-stop-my-screen',
             onClick: function () { learnerStopScreen(app, false); },
             style: btnStyle('#D72638', '#fff', '5px 11px', '11px', 'none')
-          }, app.ico('close', 12), h('span', null, en ? 'Stop My Screen' : 'Dừng chiếu màn hình')) : (rtc.allowStuScreen ? h('button', {
+          }, app.ico('close', 12), h('span', null, en ? 'Stop Sharing' : 'Dừng chia sẻ màn hình')) : (canLearnerRequestScreen(rtc) ? h('button', {
             type: 'button',
             'data-rt': 'rtc-req-screen',
             'data-req-on': st.handScreen ? '1' : '0',
             onClick: function () { learnerRequestScreen(app); },
             style: btnStyle(st.handScreen ? '#3A2C22' : '#FCFAF6', st.handScreen ? '#F2CE73' : '#3A2C22', '5px 11px', '11px', _bD)
-          }, app.ico('monitor', 13), h('span', null, st.handScreen ? (en ? 'Screen requested ✓' : 'Đã xin chiếu màn ✓') : (en ? 'Share screen for review' : 'Xin chiếu màn sửa bài'))) : null),
+          }, app.ico('monitor', 13), h('span', null, st.handScreen ? (en ? 'Screen share requested ✓' : 'Đã xin chia sẻ màn hình ✓') : (en ? 'Share Screen' : 'Chia sẻ màn hình'))) : null),
           (rtc.allowStuCam && (st.myMicOn || isInvited)) ? h('button', {
             type: 'button',
             'data-rt': 'rtc-my-cam',
@@ -3997,14 +4405,7 @@
               } catch (_) {}
             },
             style: btnStyle('#FCFAF6', '#3A2C22', '4px 10px', '11px', _bD)
-          }, app.ico('maximize', 12), h('span', null, en ? 'Fullscreen' : 'Toàn màn hình')),
-          h('button', {
-            type: 'button',
-            'data-rt': 'layout',
-            className: 'gb-rt-wideonly',
-            onClick: function () { app.rtLayoutToggle(); },
-            style: btnStyle('transparent', '#3A2C22', '4px 11px', '11px', '1px solid #B3A595')
-          }, side ? (en ? '☰ Stacked view' : '☰ Xem trên dưới') : (en ? '⇆ Side-by-side view' : '⇆ Xem song song'))
+          }, app.ico('maximize', 12), h('span', null, en ? 'Fullscreen' : 'Toàn màn hình'))
         )
       ),
       h('div', {
@@ -4019,11 +4420,30 @@
           background: '#3A2C22'
         }
       },
+        !st.stageFrameReady ? h('div', {
+          'data-rt': 'rtc-stage-connecting',
+          style: {
+            position: 'absolute',
+            inset: 0,
+            zIndex: 2,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            textAlign: 'center',
+            pointerEvents: 'none',
+            color: '#EDE4D8',
+            fontSize: '12px',
+            fontWeight: 700
+          }
+        }, en ? 'Connecting live screen from Teacher…' : 'Đang kết nối tín hiệu màn hình Giáo viên…') : null,
         h('video', {
           'data-rt': 'rtc-video',
           autoPlay: true,
           playsInline: true,
           muted: true,
+          onLoadedData: function () { if (!st.stageFrameReady) { st.stageFrameReady = true; refreshUi(app); } },
+          onPlaying: function () { if (!st.stageFrameReady) { st.stageFrameReady = true; refreshUi(app); } },
           style: { width: '100%', height: '100%', display: 'block', objectFit: 'contain', background: '#3A2C22' },
           ref: function (el) {
             st.stageVideoEl = el;
@@ -4119,8 +4539,9 @@
   }
 
   window.GobitaLiveRTC = {
-    version: '1.4.0-t638',
+    version: '2.2.0-t645',
     handleEsc: handleEsc,
+    unlockAudio: unlockAudioPlayback,
     onRoomEnter: onRoomEnter,
     onRoomLeave: onRoomLeave,
     onRtState: onRtState,
