@@ -23,6 +23,7 @@
     season: 'default',
     muted: false,
     ducked: false,
+    canvasPaused: false,
     lang: 'vi',
     paradeActive: false,
     paradeTimer: 0,
@@ -64,12 +65,12 @@
       'body[data-gb-season="christmas"] {',
       '  background-color: #F4F7F4 !important;',
       '  background-image: radial-gradient(1100px 440px at 12% 0%, rgba(182, 219, 206, 0.44), transparent 64%), radial-gradient(980px 400px at 88% 3%, rgba(246, 211, 142, 0.34), transparent 62%), linear-gradient(180deg, #F3F8F5 0%, #FAF5EC 48%, #F6EFE3 100%) !important;',
-      '  background-attachment: fixed;',
+      '  background-attachment: scroll;',
       '}',
       'body[data-gb-season="tet"] {',
       '  background-color: #FFF8E8 !important;',
       '  background-image: radial-gradient(1150px 460px at 14% 0%, rgba(252, 211, 83, 0.38), transparent 65%), radial-gradient(960px 400px at 88% 4%, rgba(226, 78, 58, 0.16), transparent 62%), linear-gradient(180deg, #FFF9EB 0%, #FDF3DF 50%, #FAF0DA 100%) !important;',
-      '  background-attachment: fixed;',
+      '  background-attachment: scroll;',
       '}',
       'body[data-gb-season="christmas"] .gb-surface-glass,',
       'body[data-gb-season="christmas"] header {',
@@ -84,6 +85,8 @@
       '  pointer-events: none; z-index: 36; overflow: hidden;',
       '}',
       '#gb-festive-root[data-festive-season="default"] { display: none !important; }',
+      '#gb-festive-root[data-festive-canvas-paused="1"] .gb-festive-canvas { display: none !important; }',
+      '#gb-festive-root[data-festive-canvas-paused="1"] .gb-festive-garland { animation: none !important; }',
       '.gb-festive-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }',
       '.gb-festive-garland {',
       '  position: fixed; top: 54px; width: 146px; height: auto; pointer-events: none; z-index: 37;',
@@ -310,7 +313,7 @@
 
   var lastTick = 0;
   function renderLoop(now) {
-    if (st.season === 'default' || prefersReducedMotion()) {
+    if (st.season === 'default' || st.canvasPaused || prefersReducedMotion()) {
       st.raf = 0;
       return;
     }
@@ -678,11 +681,13 @@
     st.season = nextSeason;
     if (typeof opts.muted === 'boolean') st.muted = opts.muted;
     if (typeof opts.ducked === 'boolean') st.ducked = opts.ducked;
+    if (typeof opts.canvasPaused === 'boolean') st.canvasPaused = opts.canvasPaused;
     if (opts.lang) st.lang = opts.lang === 'en' ? 'en' : 'vi';
 
     if (nextSeason === 'default') {
       document.body.removeAttribute('data-gb-season');
       rootEl.setAttribute('data-festive-season', 'default');
+      rootEl.setAttribute('data-festive-canvas-paused', '0');
       st.particles = [];
       st.fireworks = [];
       if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
@@ -696,6 +701,7 @@
 
     document.body.setAttribute('data-gb-season', nextSeason);
     rootEl.setAttribute('data-festive-season', nextSeason);
+    rootEl.setAttribute('data-festive-canvas-paused', st.canvasPaused ? '1' : '0');
 
     var gSrc = nextSeason === 'christmas' ? SPRITES.noelGarland : SPRITES.tetGarland;
     if (garlandLeftEl.getAttribute('src') !== gSrc) garlandLeftEl.src = gSrc;
@@ -706,16 +712,31 @@
       setCoupletWords(scrollRightEl, st.lang === 'en' ? ['SMOOTH', 'GROWTH', 'ALL', 'YEAR'] : ['VẠN', 'SỰ', 'HANH', 'THÔNG']);
     }
 
-    if (prevSeason !== nextSeason || !st.particles.length) {
-      seedParticles(nextSeason);
-    }
-    if (!st.raf && !prefersReducedMotion()) {
-      lastTick = 0;
-      st.raf = requestAnimationFrame(renderLoop);
+    if (st.canvasPaused) {
+      if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
+      if (canvasEl && ctx2d) {
+        try { ctx2d.clearRect(0, 0, canvasEl.width || 1, canvasEl.height || 1); } catch (e0) {}
+      }
+      if (canvasEl) canvasEl.style.display = 'none';
+      if (st.paradeActive) {
+        clearTimeout(st.paradeTimer);
+        st.paradeActive = false;
+        rootEl.setAttribute('data-festive-parade-active', '0');
+        if (paradeWrapEl) paradeWrapEl.className = 'gb-festive-parade';
+      }
+    } else {
+      if (canvasEl) canvasEl.style.display = 'block';
+      if (prevSeason !== nextSeason || !st.particles.length) {
+        seedParticles(nextSeason);
+      }
+      if (!st.raf && !prefersReducedMotion()) {
+        lastTick = 0;
+        st.raf = requestAnimationFrame(renderLoop);
+      }
     }
     if (!st.autoParadeInterval) {
       st.autoParadeInterval = window.setInterval(function () {
-        if (!document.hidden && st.season !== 'default' && !st.ducked) {
+        if (!document.hidden && st.season !== 'default' && !st.ducked && !st.canvasPaused) {
           triggerParade(st.season, false);
         }
       }, 45000);
@@ -723,9 +744,9 @@
 
     syncAudioLoopState();
 
-    if (opts.celebrateSwitch || (prevSeason !== nextSeason && opts.silent !== true)) {
+    if (!st.canvasPaused && (opts.celebrateSwitch || (prevSeason !== nextSeason && opts.silent !== true))) {
       triggerParade(nextSeason, opts.silent !== true);
-    } else if (opts.sfx) {
+    } else if (!st.ducked && opts.sfx) {
       playSfx(opts.sfx);
     }
   }
@@ -739,6 +760,8 @@
         season: st.season,
         muted: st.muted,
         ducked: st.ducked,
+        canvasPaused: !!st.canvasPaused,
+        canvasRunning: !!st.raf,
         paradeActive: st.paradeActive,
         lastSfx: st.lastSfx,
         audioPlaying: !!(st.melodyTimer)
