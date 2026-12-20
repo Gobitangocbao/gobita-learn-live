@@ -192,6 +192,7 @@
         recTickTimer: null,
         recFlushTimer: null,
         hostSessionBooted: false,
+        hostRtcShadow: null,
         _cleanedStaleHostMeta: false,
         recorder: null,
         recMime: '',
@@ -781,7 +782,12 @@
 
   function currentRtcMeta(app) {
     var m = (app && app.state && app.state.rtMetaData) || {};
-    return (m.rtc && typeof m.rtc === 'object') ? m.rtc : null;
+    var raw = (m.rtc && typeof m.rtc === 'object') ? m.rtc : null;
+    var st = app && app._gbRtcState;
+    if (st && st.mode === 'host' && st.hostSessionBooted && st.hostRtcShadow) {
+      return raw ? Object.assign({}, raw, st.hostRtcShadow) : st.hostRtcShadow;
+    }
+    return raw;
   }
 
   async function patchHostRtcMeta(app, partial, expectedEpoch) {
@@ -789,14 +795,17 @@
     if (expectedEpoch !== undefined && st.rtcEpoch !== expectedEpoch) return;
     var r = app.state && app.state.rt;
     if (!r || r.mode !== 'host' || app.rtEnded()) return;
-    var cur = currentRtcMeta(app) || {};
+    var cur = Object.assign({}, currentRtcMeta(app) || {}, st.hostRtcShadow || {});
     var next = Object.assign({}, cur, partial, { updatedAt: nowMs() });
+    if (st.hostSessionBooted) st.hostRtcShadow = next;
+    app._rtMetaWriteSeq = (app._rtMetaWriteSeq || 0) + 1;
     app.setState(function (prev) {
       if (expectedEpoch !== undefined && getSt(app).rtcEpoch !== expectedEpoch) return {};
       var m0 = prev.rtMetaData || {};
       return { rtMetaData: Object.assign({}, m0, { rtc: next }) };
     });
     if (expectedEpoch !== undefined && st.rtcEpoch !== expectedEpoch) return;
+    if (st.busy === 'stage' || st.busy === 'voice') return;
     await app.rtReq('PATCH', 'rooms/' + r.code + '/meta', { rtc: next }).catch(function () {});
   }
 
@@ -1748,7 +1757,9 @@
         peers: cur.peers || {},
         updatedAt: nowMs()
       });
-      // Update local state immediately so syncSfuSession can publish SFU tracks BEFORE/WITH the initial Firebase PATCH (1-pass learner connect!)
+      // T-656: Lock authoritative hostRtcShadow & bump _rtMetaWriteSeq synchronously so concurrent rtSyncMeta / React 18 batching can NEVER drop voiceOn/stageOn during syncSfuSession
+      st.hostRtcShadow = nextRtc;
+      app._rtMetaWriteSeq = (app._rtMetaWriteSeq || 0) + 1;
       app.setState(function (prev) {
         if (st.rtcEpoch !== myEpoch) return {};
         return { rtMetaData: Object.assign({}, prev.rtMetaData || {}, { rtc: nextRtc, backupMode: false, autoMeet: false, meetStage: false }), rtStreamBarCollapsed: true };
@@ -1757,10 +1768,28 @@
       if (st.transport === 'sfu') {
         await syncSfuSession(app);
         if (st.rtcEpoch !== myEpoch) return;
-        nextRtc = currentRtcMeta(app) || nextRtc;
       }
-      // Suppress backupMode / autoMeet while In-Room Voice is active so learners have 0% double-audio echo
-      await app.rtReq('PATCH', 'rooms/' + app.state.rt.code + '/meta', { rtc: nextRtc, backupMode: false, autoMeet: false, meetStage: false });
+      nextRtc = Object.assign({}, nextRtc, st.hostRtcShadow || {}, {
+        voiceOn: true,
+        stageOn: !!withScreen || !!st.screenTrack,
+        transport: st.transport,
+        hostUid: a.uid,
+        updatedAt: nowMs()
+      });
+      st.hostRtcShadow = nextRtc;
+      app._rtMetaWriteSeq = (app._rtMetaWriteSeq || 0) + 1;
+      app.setState(function (prev) {
+        if (st.rtcEpoch !== myEpoch) return {};
+        return { rtMetaData: Object.assign({}, prev.rtMetaData || {}, { rtc: nextRtc, backupMode: false, autoMeet: false, meetStage: false }), rtStreamBarCollapsed: true };
+      });
+      // Suppress backupMode / autoMeet while In-Room Voice is active so learners have 0% double-audio echo (1 automatic 350ms retry on transient network hiccup)
+      try {
+        await app.rtReq('PATCH', 'rooms/' + app.state.rt.code + '/meta', { rtc: nextRtc, backupMode: false, autoMeet: false, meetStage: false });
+      } catch (_patchErr) {
+        await new Promise(function (res) { setTimeout(res, 350); });
+        if (st.rtcEpoch !== myEpoch) return;
+        await app.rtReq('PATCH', 'rooms/' + app.state.rt.code + '/meta', { rtc: nextRtc, backupMode: false, autoMeet: false, meetStage: false });
+      }
       if (st.rtcEpoch !== myEpoch) return;
       if (st.transport !== 'sfu') {
         await ensureHostPeersConnected(app);
@@ -1811,6 +1840,7 @@
     st.rtcEpoch = (st.rtcEpoch || 0) + 1;
     st.sfuPending = false;
     st.hostSessionBooted = false;
+    st.hostRtcShadow = null;
     if (st.recActive) {
       await hostStopRecording(app);
     }
@@ -1874,6 +1904,7 @@
         patch.yt = finalYt;
         patch.meetStage = !!(validMeet && (meta.meetStage || !finalYt));
       }
+      app._rtMetaWriteSeq = (app._rtMetaWriteSeq || 0) + 1;
       app.setState(function (prev) {
         return {
           rtMetaData: Object.assign({}, prev.rtMetaData || {}, patch),
@@ -3193,6 +3224,7 @@
     st.hiccupDetected = false;
     st.recActive = false;
     st.hostSessionBooted = false;
+    st.hostRtcShadow = null;
     st._cleanedStaleHostMeta = false;
     st.pttHolding = false;
     st.handVoice = false;

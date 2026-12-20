@@ -86,7 +86,7 @@
       '}',
       '#gb-festive-root[data-festive-season="default"] { display: none !important; }',
       '#gb-festive-root[data-festive-canvas-paused="1"] .gb-festive-canvas { display: none !important; }',
-      '#gb-festive-root[data-festive-canvas-paused="1"] .gb-festive-garland { animation: none !important; }',
+      '#gb-festive-root[data-festive-canvas-paused="1"] .gb-festive-garland, #gb-festive-root[data-festive-canvas-paused="1"] .gb-festive-scrolls { display: none !important; }',
       '.gb-festive-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }',
       '.gb-festive-garland {',
       '  position: fixed; top: 54px; width: 146px; height: auto; pointer-events: none; z-index: 37;',
