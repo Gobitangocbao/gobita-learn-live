@@ -2142,12 +2142,13 @@
     var th = getTheme(idOrCode);
     var changed = st.themeId !== th.id;
     st.themeId = th.id;
-    seedMotionParticles();
-    if (changed) {
-      syncVideoElement(true);
-      if (st.playing && !st.ducked) {
-        syncSupplementalWebAudio();
-      }
+    if (!st.particles.length || changed) {
+      seedMotionParticles();
+    }
+    if (!changed) return th;
+    syncVideoElement(true);
+    if (st.playing && !st.ducked) {
+      syncSupplementalWebAudio();
     }
     emit();
     return th;
