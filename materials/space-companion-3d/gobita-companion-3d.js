@@ -1,5 +1,6 @@
-/* gobita-companion-3d.js (T-657 · Q250 = Option 2, Q251–Q253 = A):
+/* gobita-companion-3d.js (T-657 · T-658 · T-659 · T-660 · T-661 · T-662 · Q250 = Option 2, Q251–Q258 = A, DECISIONS.md:171):
    Zero-CDN Pure WebGL 1.0/2.0 Hardware-Skinned 69-Bone glTF 2.0 (.glb) Mini 1/3 Living Desk Companion Engine
+   with Physically-Based Liquid-Crystal & Baby-Rosy Bisque Porcelain BSDF v2.1 (Option G1 · 1:1 Nano Banana 3 Proposal)
    for Option 2: "Ong Pha Lê Sương Nắng" (Liquid-Crystal & Bisque Porcelain Royal Bee) inside #/space (#sp-canvas).
 
    Key architectural guarantees:
@@ -20,7 +21,7 @@
   if (window.GobitaCompanion3D) return;
 
   var GLB_URL = './materials/space-companion-3d/ong-pha-le-mini-69b.glb';
-  var CACHE_NAME = 'gobita-companion-3d-v1';
+  var CACHE_NAME = 'gobita-companion-3d-v3';
   var MAX_JOINTS = 70; // 70 * 3 = 210 vec4 uniforms (safe on all mobile & desktop WebGL 1.0 GPUs)
 
   var OUTFIT_CATALOG = [
@@ -395,6 +396,58 @@
     var jntsF32 = new Float32Array(jnts ? jnts.length : (pos.length / 3) * 4);
     if (jnts) { for (var k = 0; k < jnts.length; k++) jntsF32[k] = jnts[k]; }
 
+    // T-659 (Q254 = A · Option G1): Precompute continuous optical material zone weights (aZone) & wing/body index partition once
+    function sstep(e0, e1, x) {
+      var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    }
+    var vCount = pos.length / 3;
+    var vZone = new Float32Array(vCount * 4);
+    var parsedJointRole = [];
+    for (var vi = 0; vi < vCount; vi++) {
+      var px = pos[vi * 3], py = pos[vi * 3 + 1], pz = pos[vi * 3 + 2];
+      if (vi === 0) {
+        parsedJointRole = joints.map(function (ni) {
+          var nm = (nodes[ni] && nodes[ni].name) || '';
+          if (/Wing/i.test(nm)) return 1;
+          if (/Head|Neck/i.test(nm)) return 2;
+          if (/Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Pinky/i.test(nm)) return 3;
+          if (/UpLeg|Leg|Foot|Toe/i.test(nm)) return 4;
+          return 0;
+        });
+      }
+      var wingW = 0, headW = 0, armW = 0, legW = 0;
+      for (var wk = 0; wk < 4; wk++) {
+        var jj = jntsF32[vi * 4 + wk] | 0, ww = wgtsF32[vi * 4 + wk];
+        var rl = parsedJointRole[jj] || 0;
+        if (rl === 1) wingW += ww;
+        else if (rl === 2) headW += ww;
+        else if (rl === 3) armW += ww;
+        else if (rl === 4) legW += ww;
+      }
+      var antennaW = sstep(0.802, 0.832, py);
+      var bootW = 1.0 - sstep(0.088, 0.108, py);
+      var handPeachW = armW * sstep(0.198, 0.236, Math.abs(pz));
+      var hoodGlass = headW * (1.0 - antennaW);
+      var limbJelly = Math.min(1, armW * (1.0 - handPeachW * 0.82) + legW * (1.0 - bootW) + antennaW);
+      var torsoW = Math.max(0, 1.0 - wingW - headW - armW - legW);
+      var bellyGlass = torsoW * (1.0 - bootW);
+      vZone[vi * 4 + 0] = wingW;
+      vZone[vi * 4 + 1] = limbJelly;
+      vZone[vi * 4 + 2] = Math.min(1, hoodGlass + bellyGlass);
+      vZone[vi * 4 + 3] = Math.min(1, bootW + handPeachW * 0.85);
+    }
+    var bodyIdxArr = [], wingIdxArr = [];
+    for (var ti0 = 0; ti0 < indices.length; ti0 += 3) {
+      var ia = indices[ti0], ib0 = indices[ti0 + 1], ic = indices[ti0 + 2];
+      var wAvg = (vZone[ia * 4] + vZone[ib0 * 4] + vZone[ic * 4]) / 3;
+      if (wAvg > 0.35) wingIdxArr.push(ia, ib0, ic);
+      else bodyIdxArr.push(ia, ib0, ic);
+    }
+    var IdxCtor = vCount > 65535 ? Uint32Array : Uint16Array;
+    var bodyIndices = new IdxCtor(bodyIdxArr);
+    var wingIndices = new IdxCtor(wingIdxArr);
+
     var matDef = (gltf.materials || [])[prim.material || 0] || {};
     var pbr = matDef.pbrMetallicRoughness || {};
     var imgs = await Promise.all([
@@ -406,7 +459,10 @@
     return {
       nodes: nodes, nodeByName: nodeByName, topoOrder: topoOrder,
       joints: joints, ibms: ibms, clips: clips,
-      geom: { pos: pos, norm: norm, uv: uv, jnts: jntsF32, wgts: wgtsF32, indices: indices },
+      geom: {
+        pos: pos, norm: norm, uv: uv, jnts: jntsF32, wgts: wgtsF32, zone: vZone,
+        indices: indices, bodyIndices: bodyIndices, wingIndices: wingIndices
+      },
       textures: { albedo: imgs[0], normal: imgs[1], orm: imgs[2] }
     };
   }
@@ -860,7 +916,7 @@
     return packs;
   }
 
-  // ── WebGL Shaders: Hardware 69-Bone Skinned Liquid-Crystal PBR + Bone-Socketed 3D Outfit Shader ──
+  // ── WebGL Shaders: Hardware 69-Bone Skinned Liquid-Crystal & Bisque Porcelain BSDF v2 (T-659) + Bone-Socketed 3D Outfit Shader ──
   var VS_SKIN = [
     'precision highp float;',
     'attribute vec3 aPos;',
@@ -868,12 +924,16 @@
     'attribute vec2 aUv;',
     'attribute vec4 aJoints;',
     'attribute vec4 aWeights;',
+    'attribute vec4 aZone;',
     'uniform mat4 uViewProj;',
     'uniform mat4 uRootMat;',
     'uniform vec4 uJointRows[' + (MAX_JOINTS * 3) + '];',
     'varying vec3 vWorldPos;',
     'varying vec3 vWorldNorm;',
+    'varying vec3 vBabyNorm;',
+    'varying vec3 vLocalPos;',
     'varying vec2 vUv;',
+    'varying vec4 vZone;',
     'vec3 skinPos(int j, vec4 p) {',
     '  int r = j * 3;',
     '  return vec3(dot(uJointRows[r], p), dot(uJointRows[r + 1], p), dot(uJointRows[r + 2], p));',
@@ -887,10 +947,16 @@
     '  int j0 = int(aJoints.x + 0.5), j1 = int(aJoints.y + 0.5), j2 = int(aJoints.z + 0.5), j3 = int(aJoints.w + 0.5);',
     '  vec3 sp = skinPos(j0, p4) * aWeights.x + skinPos(j1, p4) * aWeights.y + skinPos(j2, p4) * aWeights.z + skinPos(j3, p4) * aWeights.w;',
     '  vec3 sn = skinDir(j0, aNorm) * aWeights.x + skinDir(j1, aNorm) * aWeights.y + skinDir(j2, aNorm) * aWeights.z + skinDir(j3, aNorm) * aWeights.w;',
+    '  vec3 localBabyN = normalize(vec3(0.95, (aPos.y - 0.618) * 0.88, aPos.z * 1.02));',
+    '  vec3 sbN = skinDir(j0, localBabyN) * aWeights.x + skinDir(j1, localBabyN) * aWeights.y + skinDir(j2, localBabyN) * aWeights.z + skinDir(j3, localBabyN) * aWeights.w;',
     '  vec4 wp = uRootMat * vec4(sp, 1.0);',
+    '  mat3 rootRot = mat3(uRootMat[0].xyz, uRootMat[1].xyz, uRootMat[2].xyz);',
+    '  vLocalPos = aPos;',
     '  vWorldPos = wp.xyz;',
-    '  vWorldNorm = normalize(mat3(uRootMat[0].xyz, uRootMat[1].xyz, uRootMat[2].xyz) * sn);',
+    '  vWorldNorm = normalize(rootRot * sn);',
+    '  vBabyNorm = normalize(rootRot * sbN);',
     '  vUv = aUv;',
+    '  vZone = aZone;',
     '  gl_Position = uViewProj * wp;',
     '}'
   ].join('\n');
@@ -918,13 +984,13 @@
   ].join('\n');
 
   var FS_COMMON_IBL = [
-    'vec3 sampleStudioEnv(vec3 dir, float rough) {',
+    'vec3 sampleAtelierEnv(vec3 dir, float rough) {',
     '  float y = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);',
-    '  vec3 base = mix(vec3(0.16, 0.12, 0.09), vec3(0.42, 0.35, 0.27), y);',
-    '  float sb1 = exp(-max(0.0, 1.0 - dot(dir, normalize(vec3(0.48, 0.68, 0.55)))) * mix(22.0, 4.0, rough));',
-    '  float sb2 = exp(-max(0.0, 1.0 - dot(dir, normalize(vec3(-0.62, 0.42, 0.65)))) * mix(16.0, 3.5, rough));',
-    '  float rim = exp(-max(0.0, 1.0 - dot(dir, normalize(vec3(-0.35, 0.65, -0.68)))) * mix(18.0, 4.0, rough));',
-    '  return base + vec3(1.0, 0.96, 0.88) * sb1 * 1.35 + vec3(1.0, 0.92, 0.78) * sb2 * 0.78 + vec3(1.0, 0.82, 0.46) * rim * 0.85;',
+    '  vec3 base = mix(vec3(0.24, 0.15, 0.08), vec3(0.92, 0.85, 0.74), y);',
+    '  float sbKey  = exp(-max(0.0, 1.0 - dot(dir, normalize(vec3(-0.40, 0.74, 0.54)))) * mix(44.0, 4.5, rough));',
+    '  float sbFill = exp(-max(0.0, 1.0 - dot(dir, normalize(vec3(0.62, 0.44, 0.64)))) * mix(22.0, 4.0, rough));',
+    '  float sbRim  = exp(-max(0.0, 1.0 - dot(dir, normalize(vec3(0.20, 0.72, -0.66)))) * mix(30.0, 4.5, rough));',
+    '  return base * 0.42 + vec3(1.0, 0.98, 0.94) * sbKey * 1.65 + vec3(1.0, 0.94, 0.84) * sbFill * 0.80 + vec3(1.0, 0.84, 0.48) * sbRim * 0.92;',
     '}',
     'vec3 pbrToneNeutral(vec3 color) {',
     '  float startCompression = 0.8 - 0.04;',
@@ -942,50 +1008,247 @@
     '}'
   ].join('\n');
 
-  var FS_SKIN = [
-    '#ifdef GL_OES_standard_derivatives',
-    '#extension GL_OES_standard_derivatives : enable',
-    '#endif',
-    'precision highp float;',
-    'uniform sampler2D uAlbedo;',
-    'uniform sampler2D uOrm;',
-    'uniform vec3 uCamPos;',
-    'uniform vec3 uTint;',
-    'uniform float uCoatBoost;',
-    'varying vec3 vWorldPos;',
-    'varying vec3 vWorldNorm;',
-    'varying vec2 vUv;',
-    FS_COMMON_IBL,
-    'void main() {',
-    '  vec4 tex = texture2D(uAlbedo, vUv);',
-    '  vec3 baseLin = pow(max(tex.rgb, vec3(0.0)), vec3(2.2)) * uTint;',
-    '  vec3 orm = texture2D(uOrm, vUv).rgb;',
-    '  float rough = clamp(mix(0.86, orm.g, 0.35), 0.14, 0.94);',
-    '  float metal = clamp(orm.b * 0.16, 0.0, 0.28);',
-    '  float coat = clamp(0.62 + uCoatBoost, 0.0, 0.92);',
-    '  vec3 N = normalize(vWorldNorm);',
-    '  if (!gl_FrontFacing) N = -N;',
-    '  vec3 V = normalize(uCamPos - vWorldPos);',
-    '  vec3 L1 = normalize(vec3(0.46, 0.72, 0.68));',
-    '  vec3 L2 = normalize(vec3(-0.65, 0.38, 0.56));',
-    '  vec3 L3 = normalize(vec3(-0.35, 0.58, -0.72));',
-    '  float ndl1 = max(dot(N, L1), 0.0);',
-    '  float ndl2 = max(dot(N, L2), 0.0);',
-    '  float ndl3 = max(dot(N, L3), 0.0);',
-    '  vec3 hemi = mix(vec3(0.58, 0.45, 0.33), vec3(0.98, 0.95, 0.89), N.y * 0.5 + 0.5) * 0.46;',
-    '  vec3 diff = baseLin * (1.0 - metal) * (hemi + vec3(1.0, 0.97, 0.91) * ndl1 * 0.96 + vec3(1.0, 0.92, 0.80) * ndl2 * 0.38 + vec3(1.0, 0.82, 0.45) * ndl3 * 0.42);',
-    '  vec3 R = reflect(-V, N);',
-    '  float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);',
-    '  vec3 f0 = mix(vec3(0.04), baseLin, metal);',
-    '  vec3 specEnv = sampleStudioEnv(R, rough) * (f0 + (1.0 - f0) * fres * 0.55);',
-    '  vec3 H1 = normalize(L1 + V);',
-    '  float coatSpec = pow(max(dot(N, H1), 0.0), 96.0) * 0.55 * coat;',
-    '  vec3 clearEnv = sampleStudioEnv(R, 0.08) * (0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.5)) * coat * 0.55;',
-    '  vec3 col = pbrToneNeutral((diff + specEnv * 0.45 + clearEnv + vec3(1.0, 0.98, 0.92) * coatSpec) * 1.04);',
-    '  gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)), 1.0);',
-    '}'
-  ].join('\n');
+  // T-659 (Q254 = A · Option G1): Selective Liquid-Crystal & Bisque Porcelain BSDF v2
+  //   - uPass = 1: Front-Shell Depth Prepass (eliminates internal shoulder/hip/knee X-Ray self-overlap)
+  //   - uPass = 2: Continuous Multi-Material Body (Beer-Lambert honey-caramel hood/belly + internal golden caustic +
+  //                separate wet glass Fresnel coat + semi-translucent honey-jelly antennae/limbs +
+  //                100% solid Bisque porcelain SSS face/eyes + rose-gold glasses wire + sherpa collar + 24K satin gold bands)
+  //   - uPass = 3: Iridescent Faceted Stained-Crystal Prism Wings (Voronoi diamond glints + bronze-gold veins)
+  function buildFsSkinSource(hasDerivatives) {
+    return [
+      hasDerivatives ? '#extension GL_OES_standard_derivatives : enable' : '',
+      'precision highp float;',
+      'uniform sampler2D uAlbedo;',
+      'uniform sampler2D uOrm;',
+      'uniform sampler2D uNormal;',
+      'uniform vec3 uCamPos;',
+      'uniform vec3 uTint;',
+      'uniform float uCoatBoost;',
+      'uniform int uPass;',
+      'uniform float uClearMode;',
+      'varying vec3 vWorldPos;',
+      'varying vec3 vWorldNorm;',
+      'varying vec3 vBabyNorm;',
+      'varying vec3 vLocalPos;',
+      'varying vec2 vUv;',
+      'varying vec4 vZone;',
+      FS_COMMON_IBL,
+      'vec3 perturbNormal(vec3 N, vec2 uv, float strength) {',
+      hasDerivatives ? [
+        '  vec3 mapN = texture2D(uNormal, uv).xyz * 2.0 - 1.0;',
+        '  mapN.xy *= strength;',
+        '  vec3 dp1 = dFdx(vWorldPos);',
+        '  vec3 dp2 = dFdy(vWorldPos);',
+        '  vec2 duv1 = dFdx(uv);',
+        '  vec2 duv2 = dFdy(uv);',
+        '  vec3 dp2perp = cross(dp2, N);',
+        '  vec3 dp1perp = cross(N, dp1);',
+        '  vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;',
+        '  vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;',
+        '  float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);',
+        '  return normalize(mat3(T * invmax, B * invmax, N) * mapN);'
+      ].join('\n') : '  return N;',
+      '}',
+      'vec3 thinFilmPrism(float cosTheta, float phase) {',
+      '  float p = (1.0 - cosTheta) * 6.28318 * 1.55 + phase;',
+      '  return 0.5 + 0.5 * cos(p + vec3(0.0, 2.094, 4.188));',
+      '}',
+      'void main() {',
+      '  if (uPass == 1) {',
+      '    gl_FragColor = vec4(0.0);',
+      '    return;',
+      '  }',
+      '  vec3 srgb = texture2D(uAlbedo, vUv).rgb;',
+      '  vec3 orm = texture2D(uOrm, vUv).rgb;',
+      '  float maxC = max(srgb.r, max(srgb.g, srgb.b));',
+      '  float minC = min(srgb.r, min(srgb.g, srgb.b));',
+      '  float sat = (maxC - minC) / max(maxC, 0.001);',
+      '  float lum = dot(srgb, vec3(0.299, 0.587, 0.114));',
+      '  vec3 Ngeom = normalize(vWorldNorm);',
+      '  if (!gl_FrontFacing) Ngeom = -Ngeom;',
+      '  vec3 V = normalize(uCamPos - vWorldPos);',
+      '  vec3 rawMapN = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;',
+      '  float mapTilt = length(rawMapN.xy);',
+      '  float headSmoothMask = smoothstep(0.485, 0.540, vLocalPos.y) * (1.0 - smoothstep(0.805, 0.835, vLocalPos.y));',
+      '  vec3 N = perturbNormal(Ngeom, vUv, uPass == 3 ? 0.58 : (0.45 * (1.0 - headSmoothMask)));',
+      '  float ndv = clamp(dot(N, V), 0.0, 1.0);',
+      '  float ndvGeom = clamp(dot(Ngeom, V), 0.0, 1.0);',
+      '  vec3 Lkey  = normalize(vec3(-0.38, 0.72, 0.58));',
+      '  vec3 Lfill = normalize(vec3(0.64, 0.38, 0.66));',
+      '  vec3 R = reflect(-V, N);',
+      '  vec3 Hkey = normalize(Lkey + V);',
+      '  vec3 Hfill = normalize(Lfill + V);',
+      '',
+      '  if (uPass == 3) {',
+      '    float darkVein = 1.0 - smoothstep(0.50, 0.71, lum);',
+      '    float warmVein = smoothstep(0.38, 0.62, sat) * (1.0 - smoothstep(0.58, 0.78, lum));',
+      '    float vein = clamp(max(darkVein, warmVein) * 1.28, 0.0, 1.0);',
+      '    vec2 fuv = vLocalPos.yz * 22.0;',
+      '    vec2 fCell = floor(fuv);',
+      '    float fHash1 = fract(sin(dot(fCell, vec2(12.9898, 78.233))) * 43758.5453);',
+      '    float fHash2 = fract(sin(dot(fCell + vec2(3.1, 7.4), vec2(39.346, 11.135))) * 24634.6345);',
+      '    vec3 Nfacet = normalize(N + vec3(0.0, (fHash1 - 0.5) * 0.42, (fHash2 - 0.5) * 0.42));',
+      '    float facetGlint = pow(clamp(dot(Nfacet, Hkey), 0.0, 1.0), 18.0);',
+      '    float fresW = pow(1.0 - ndv, 2.3);',
+      '    vec3 irid = thinFilmPrism(ndv, vLocalPos.y * 15.0 + abs(vLocalPos.z) * 11.0 + fHash1 * 3.8);',
+      '    vec3 facetPalette = mix(',
+      '      mix(vec3(1.0, 0.80, 0.86), vec3(0.78, 0.96, 0.94), fHash1),',
+      '      mix(vec3(1.0, 0.98, 0.94), vec3(1.0, 0.91, 0.74), fHash2),',
+      '      0.52',
+      '    );',
+      '    vec3 pastelPrism = mix(facetPalette, irid * 0.35 + vec3(0.72), 0.35);',
+      '    vec3 envW = sampleAtelierEnv(R, 0.03);',
+      '    float specW = pow(max(dot(N, Hkey), 0.0), 150.0) * 1.45 + facetGlint * 0.62;',
+      '    vec3 cellCol = pastelPrism * (0.70 + 0.30 * max(dot(Nfacet, Lkey), 0.0))',
+      '      + envW * (0.20 + 0.52 * fresW)',
+      '      + irid * (0.22 + 0.34 * fresW)',
+      '      + vec3(1.0, 0.99, 0.97) * specW;',
+      '    vec3 veinCol = vec3(0.45, 0.29, 0.14) * (0.45 + 0.85 * max(dot(N, Lkey), 0.0))',
+      '      + envW * vec3(1.0, 0.86, 0.60) * 0.36',
+      '      + vec3(1.0, 0.90, 0.66) * pow(max(dot(N, Hkey), 0.0), 56.0) * 0.78;',
+      '    float baseCellA = mix(0.28, 0.18, uClearMode);',
+      '    float reflW = clamp(0.24 * fresW + 0.38 * clamp(specW, 0.0, 1.0) + facetGlint * 0.20, 0.0, 0.60);',
+      '    float cellAlpha = clamp(baseCellA + reflW, 0.16, 0.82);',
+      '    float wingRootFade = smoothstep(0.162, 0.222, abs(vLocalPos.z));',
+      '    float alpha = mix(cellAlpha, 0.95, vein) * wingRootFade;',
+      '    vec3 outRgb = clamp(mix(cellCol, veinCol, vein), 0.0, 1.0);',
+      '    gl_FragColor = vec4(outRgb * alpha, alpha);',
+      '    return;',
+      '  }',
+      '',
+      '  // T-661 (Q257=A, Q258=A): Zero-Patchwork 1-Island 2048px Sub-Pixel Cavity & Inner-Hood Optical Continuity',
+      '  float isRightTile = step(0.5, vUv.x);',
+      '  float faceCavityW = isRightTile * smoothstep(0.04, 0.96, orm.r);',
+      '  float innerSeatW  = isRightTile * smoothstep(0.02, 0.98, orm.b);',
+      '  float bootAndHandSolid = vZone.w * (1.0 - smoothstep(0.38, 0.44, vLocalPos.y));',
 
+      '  float collarBand = smoothstep(0.388, 0.415, vLocalPos.y) * (1.0 - smoothstep(0.495, 0.525, vLocalPos.y));',
+      '  float broochZone = collarBand * (1.0 - smoothstep(0.464, 0.478, vLocalPos.y)) * smoothstep(0.105, 0.132, vLocalPos.x) * (1.0 - smoothstep(0.042, 0.066, abs(vLocalPos.z)));',
+      '  float sherpaW = collarBand * (1.0 - broochZone) * (1.0 - faceCavityW) * (1.0 - smoothstep(0.38, 0.56, sat)) * smoothstep(0.48, 0.66, lum);',
+
+      '  float torsoMask = clamp(1.0 - vZone.y - smoothstep(0.395, 0.425, vLocalPos.y) - (1.0 - smoothstep(0.115, 0.145, vLocalPos.y)), 0.0, 1.0);',
+      '  float s1 = smoothstep(0.215, 0.222, vLocalPos.y) * (1.0 - smoothstep(0.252, 0.259, vLocalPos.y));',
+      '  float s2 = smoothstep(0.318, 0.325, vLocalPos.y) * (1.0 - smoothstep(0.350, 0.357, vLocalPos.y));',
+      '  float stripeBand = clamp(s1 + s2, 0.0, 1.0) * torsoMask;',
+      '  float seamDist = min(min(abs(vLocalPos.y - 0.218), abs(vLocalPos.y - 0.256)), min(abs(vLocalPos.y - 0.321), abs(vLocalPos.y - 0.354)));',
+      '  float bandSeamAO = mix(1.0, 0.56, torsoMask * (1.0 - smoothstep(0.0, 0.009, seamDist)));',
+
+      '  float bootGoldW = (1.0 - smoothstep(0.095, 0.112, vLocalPos.y)) * smoothstep(0.058, 0.072, vLocalPos.y) * smoothstep(0.48, 0.62, sat);',
+      '  float otherGoldW = clamp(broochZone * 0.85 + bootGoldW, 0.0, 1.0) * (1.0 - faceCavityW);',
+      '  float goldMetalW = clamp(stripeBand + otherGoldW, 0.0, 1.0);',
+      '  float bodySolidW = clamp(bootAndHandSolid + sherpaW + goldMetalW, 0.0, 1.0) * (1.0 - faceCavityW);',
+      '  float solidOpaqueW = clamp(faceCavityW + bodySolidW, 0.0, 1.0);',
+      '  float honeyGlassW = clamp(1.0 - solidOpaqueW, 0.0, 1.0);',
+      '  float thinJellyW = clamp(vZone.y * honeyGlassW, 0.0, 1.0);',
+      '  float isAntenna = smoothstep(0.802, 0.835, vLocalPos.y);',
+
+      '  // 1. Pure 1-Island 2048px Nano Banana 3 Face + Cream Hair + 1px Rimless Glasses (0 procedural color masks!)',
+      '  vec3 worldBabyN = normalize(vBabyNorm);',
+      '  if (!gl_FrontFacing) worldBabyN = -worldBabyN;',
+      '  float outerTempleSmooth = smoothstep(0.545, 0.575, vLocalPos.y) * (1.0 - smoothstep(0.680, 0.710, vLocalPos.y)) * smoothstep(0.112, 0.145, abs(vLocalPos.z));',
+      '  vec3 Nface = normalize(mix(Ngeom, worldBabyN, mix(0.62, 0.88, outerTempleSmooth)));',
+      '  vec3 restLocalN = normalize(vec3(0.95, (vLocalPos.y - 0.618) * 0.88, vLocalPos.z * 1.02));',
+      '  vec3 Nrest0 = vec3(-restLocalN.z, restLocalN.y, restLocalN.x);',
+      '  float wrapFaceK = clamp((dot(Nface,  Lkey)  + 0.88) / 1.88, 0.0, 1.0);',
+      '  float wrapFaceF = clamp((dot(Nface,  Lfill) + 0.82) / 1.82, 0.0, 1.0);',
+      '  float wrapRestK = clamp((dot(Nrest0, Lkey)  + 0.88) / 1.88, 0.0, 1.0);',
+      '  float wrapRestF = clamp((dot(Nrest0, Lfill) + 0.82) / 1.82, 0.0, 1.0);',
+      '  vec3 curL  = vec3(0.82) + vec3(1.0, 0.99, 0.975) * (wrapFaceK * 0.22) + vec3(1.0, 0.97, 0.95) * (wrapFaceF * 0.06);',
+      '  vec3 restL = vec3(0.82) + vec3(1.0, 0.99, 0.975) * (wrapRestK * 0.22) + vec3(1.0, 0.97, 0.95) * (wrapRestF * 0.06);',
+      '  vec3 faceRelLight = clamp(curL / max(restL, vec3(0.5)), 0.82, 1.16);',
+      '  float eyeRegion = faceCavityW * smoothstep(0.565, 0.590, vLocalPos.y) * (1.0 - smoothstep(0.680, 0.700, vLocalPos.y))',
+      '    * smoothstep(0.025, 0.038, abs(vLocalPos.z)) * (1.0 - smoothstep(0.150, 0.165, abs(vLocalPos.z)));',
+      '  float wetIrisMask = eyeRegion * (1.0 - smoothstep(0.30, 0.50, lum));',
+      '  float liveEyeGlint = wetIrisMask * pow(max(dot(Nface, Hkey), 0.0), 220.0) * 0.34;',
+      '  vec3 warmSrgb = clamp(vec3(srgb.r * 1.015, srgb.g * 0.992, srgb.b * 0.985), 0.0, 1.0);',
+      '  vec3 face2kSrgb = clamp(warmSrgb * faceRelLight * mix(vec3(1.0), uTint, 0.18) + vec3(1.0, 0.99, 0.96) * liveEyeGlint, 0.0, 1.0);',
+
+      '  // 2. Non-face solid materials: Sherpa fleece collar, 24K Champagne Satin belly bands, Hexagon brooch & Porcelain boots',
+      '  vec3 baseLin = pow(max(srgb, vec3(0.001)), vec3(2.2));',
+      '  if (sherpaW > 0.05) {',
+      '    baseLin = mix(baseLin, pow(vec3(0.965, 0.925, 0.865), vec3(2.2)), sherpaW * 0.52);',
+      '  }',
+      '  vec3 horizN = normalize(vec3(Ngeom.x, Ngeom.y * 0.18, Ngeom.z));',
+      '  float cylAngle = dot(horizN, normalize(vec3(-0.34, 0.10, 0.93)));',
+      '  float cylSpecMain = pow(max(cylAngle, 0.0), 18.0);',
+      '  float cylSpecSec  = pow(max(dot(horizN, normalize(vec3(0.58, 0.08, 0.81))), 0.0), 10.0);',
+      '  float cylGrazing  = pow(clamp(horizN.z, 0.0, 1.0), 0.75);',
+      '  vec3 champagneBandCol = pow(vec3(0.46, 0.34, 0.17), vec3(2.2)) * (0.45 + 0.85 * cylGrazing)',
+      '    + pow(vec3(0.88, 0.77, 0.54), vec3(2.2)) * (0.42 * cylGrazing + 0.55 * cylSpecSec)',
+      '    + vec3(1.0, 0.95, 0.80) * cylSpecMain * 1.15;',
+
+      '  float wrapKey  = clamp((dot(N, Lkey)  + 0.88) / 1.88, 0.0, 1.0);',
+      '  float wrapFill = clamp((dot(N, Lfill) + 0.82) / 1.82, 0.0, 1.0);',
+      '  vec3 hemiSolid = mix(vec3(0.76, 0.72, 0.67), vec3(1.0, 0.98, 0.96), N.y * 0.5 + 0.5);',
+      '  vec3 baseAlbedoSolid = mix(baseLin, pow(vec3(0.82, 0.64, 0.32), vec3(2.2)), otherGoldW * 0.70);',
+      '  float solidMetal = mix(0.02, 0.86, otherGoldW);',
+      '  float solidRough = mix(0.42, 0.16, otherGoldW);',
+      '  solidRough = mix(solidRough, 0.82, sherpaW);',
+      '  vec3 solidDiff = baseAlbedoSolid * (1.0 - solidMetal * 0.70) * (hemiSolid * 0.60 + vec3(1.0, 0.98, 0.96) * wrapKey * 0.52 + vec3(1.0, 0.95, 0.92) * wrapFill * 0.22);',
+      '  vec3 f0Solid = mix(vec3(0.035), vec3(0.96, 0.80, 0.44), solidMetal);',
+      '  float fresSolid = pow(1.0 - ndv, 4.2);',
+      '  vec3 envSolid = sampleAtelierEnv(R, solidRough) * (f0Solid + (1.0 - f0Solid) * fresSolid * mix(0.18, 0.86, solidMetal));',
+      '  float solidSpec = pow(max(dot(N, Hkey), 0.0), mix(36.0, 260.0, 1.0 - solidRough)) * mix(0.08, 1.95, solidMetal);',
+      '  vec3 velvetRim = vec3(1.0, 0.98, 0.94) * pow(1.0 - ndvGeom, 2.8) * 0.22 * sherpaW;',
+      '  vec3 bodySolidLin = (solidDiff + envSolid * mix(0.20, 1.05, solidMetal) + vec3(1.0, 0.99, 0.97) * solidSpec + velvetRim) * bandSeamAO;',
+      '  bodySolidLin = mix(bodySolidLin, champagneBandCol * bandSeamAO, stripeBand);',
+      '  vec3 bodySolidSrgb = pow(clamp(pbrToneNeutral(bodySolidLin), 0.0, 1.0), vec3(1.0 / 2.2));',
+
+      '  // 3. Beer-Lambert Translucent Champagne-Honey Glass Hood, Rich Amber Belly, Antennae & Jelly Limbs',
+      '  float isHeadHood = smoothstep(0.470, 0.520, vLocalPos.y) * (1.0 - isAntenna) * (1.0 - thinJellyW) * honeyGlassW;',
+      '  float inwardWall = 0.0;',
+      '  float fresG = pow(1.0 - ndvGeom, 2.6);',
+      '  float isBelly = torsoMask * honeyGlassW;',
+      '  float optDepth = mix(1.68, 0.82, thinJellyW);',
+      '  optDepth = mix(optDepth, 1.24, isHeadHood * 0.92);',
+      '  optDepth = mix(optDepth, 2.15, isBelly * 0.88);',
+      '  optDepth = mix(optDepth, 0.92, isAntenna * 0.85);',
+      '  optDepth *= (0.84 + mix(0.62, 0.34, isHeadHood) * fresG) * mix(1.0, 1.30, uClearMode);',
+      '  vec3 sigmaCaramel = vec3(0.54, 1.42, 3.05);',
+      '  vec3 beerLin = exp(-sigmaCaramel * optDepth);',
+      '  vec3 cleanTexLin = pow(clamp(srgb * vec3(0.93, 0.75, 0.54), 0.03, 1.0), vec3(2.2));',
+      '  vec3 absorbedLin = mix(beerLin, beerLin * cleanTexLin * 2.4, 0.28);',
+      '  vec3 refractedFocusDir = normalize(vec3(0.48, -0.36, 0.80));',
+      '  float causticPocket = pow(clamp(dot(normalize(vWorldPos - vec3(0.0, 0.38, 0.0)), refractedFocusDir), 0.0, 1.0), 3.0) * (1.0 - fresG * 0.60);',
+      '  float bulbCaustic = isAntenna * pow(1.0 - fresG, 1.35);',
+      '  float hoodInnerCream = (1.0 - isBelly) * (1.0 - thinJellyW) * smoothstep(0.54, 0.76, vLocalPos.y) * smoothstep(0.01, 0.14, vLocalPos.x) * (1.0 - fresG * 0.8);',
+      '  float wrapGlass = clamp((dot(N, Lkey) + 0.50) / 1.50, 0.0, 1.0);',
+      '  vec3 volLin = (absorbedLin * (0.50 + 0.58 * wrapGlass)',
+      '    + pow(vec3(0.98, 0.66, 0.16), vec3(2.2)) * (causticPocket * 0.48 + bulbCaustic * 0.74)',
+      '    + pow(vec3(0.95, 0.84, 0.64), vec3(2.2)) * (hoodInnerCream * 0.30)',
+      '    + pow(vec3(0.95, 0.68, 0.26), vec3(2.2)) * (thinJellyW * (1.0 - isAntenna) * 0.26 * (1.0 - fresG * 0.48))) * mix(vec3(1.0), uTint, 0.55);',
+      '  volLin *= mix(1.0, 0.48, fresG * 0.82) * bandSeamAO;',
+      '  vec3 volTone = (volLin * (2.51 * volLin + 0.03)) / (volLin * (2.43 * volLin + 0.59) + 0.14);',
+      '  vec3 volSrgb = pow(clamp(volTone, 0.0, 1.0), vec3(1.0 / 2.2));',
+
+      '  vec3 envGlass = sampleAtelierEnv(R, 0.026);',
+      '  float gSpec1 = pow(max(dot(N, Hkey), 0.0), 240.0) * 1.55;',
+      '  float gSpec2 = pow(max(dot(N, Hfill), 0.0), 95.0) * 0.36;',
+      '  float Fcoat = (0.04 + (0.56 + uCoatBoost * 0.25) * pow(1.0 - ndv, 3.8)) * (1.0 - inwardWall * 0.88);',
+      '  vec3 coatLin = envGlass * Fcoat + vec3(1.0, 0.99, 0.95) * (gSpec1 + gSpec2);',
+      '  vec3 coatSrgb = pow(clamp(coatLin / (vec3(1.0) + coatLin * 0.34), 0.0, 1.0), vec3(1.0 / 2.2));',
+      '  float coatStrength = clamp(Fcoat * 0.60 + (gSpec1 + gSpec2) * 0.75, 0.0, 0.90);',
+
+      '  float thickA = mix(0.85, 0.66, uClearMode);',
+      '  float thinA  = mix(0.70, 0.48, uClearMode);',
+      '  float antA   = mix(0.68, 0.42, uClearMode);',
+      '  float volAlpha = mix(mix(thickA, mix(0.76, 0.58, uClearMode), isHeadHood), thinA, thinJellyW);',
+      '  volAlpha = mix(volAlpha, antA, isAntenna * 0.85);',
+      '  volAlpha = clamp(volAlpha + fresG * 0.14, 0.38, 0.95);',
+
+      '  float glassOutAlpha = clamp(volAlpha + coatStrength * (1.0 - volAlpha), 0.40, 0.99);',
+      '  vec3 glassPremul = min(volSrgb * volAlpha * (1.0 - coatStrength * 0.36) + coatSrgb * coatStrength, vec3(glassOutAlpha));',
+
+      '  float faceVsBodySolid = faceCavityW / max(solidOpaqueW, 0.0001);',
+      '  vec3 solidSrgb = mix(bodySolidSrgb, face2kSrgb, clamp(faceVsBodySolid, 0.0, 1.0));',
+      '  vec3 finalPremul = mix(solidSrgb, glassPremul, honeyGlassW);',
+      '  float finalAlpha = mix(1.0, glassOutAlpha, honeyGlassW);',
+      '  gl_FragColor = vec4(finalPremul, finalAlpha);',
+      '}'
+    ].filter(Boolean).join('\n');
+  }
+
+  // T-659 (Q255 = A): Sync 8 Bone-Socketed 3D Outfits & Study Book to warm sunlit sampleAtelierEnv IBL
   var FS_PROP = [
     'precision highp float;',
     'uniform vec3 uCamPos;',
@@ -1000,19 +1263,19 @@
     '  vec3 N = normalize(vWorldNorm);',
     '  if (!gl_FrontFacing) N = -N;',
     '  vec3 V = normalize(uCamPos - vWorldPos);',
-    '  vec3 L1 = normalize(vec3(0.46, 0.72, 0.68));',
-    '  vec3 L2 = normalize(vec3(-0.65, 0.38, 0.56));',
-    '  vec3 L3 = normalize(vec3(-0.35, 0.58, -0.72));',
+    '  vec3 L1 = normalize(vec3(-0.38, 0.72, 0.58));',
+    '  vec3 L2 = normalize(vec3(0.64, 0.38, 0.66));',
+    '  vec3 L3 = normalize(vec3(0.24, 0.62, -0.74));',
     '  float ndl1 = max(dot(N, L1), 0.0), ndl2 = max(dot(N, L2), 0.0), ndl3 = max(dot(N, L3), 0.0);',
-    '  vec3 hemi = mix(vec3(0.58, 0.45, 0.33), vec3(1.0, 0.97, 0.91), N.y * 0.5 + 0.5) * 0.52;',
-    '  vec3 diff = baseLin * (1.0 - metal * 0.45) * (hemi + vec3(1.0, 0.97, 0.90) * ndl1 * 0.98 + vec3(1.0, 0.92, 0.80) * ndl2 * 0.42 + vec3(1.0, 0.84, 0.48) * ndl3 * 0.38);',
+    '  vec3 hemi = mix(vec3(0.62, 0.49, 0.36), vec3(1.0, 0.98, 0.93), N.y * 0.5 + 0.5) * 0.54;',
+    '  vec3 diff = baseLin * (1.0 - metal * 0.45) * (hemi + vec3(1.0, 0.98, 0.93) * ndl1 * 0.96 + vec3(1.0, 0.94, 0.84) * ndl2 * 0.42 + vec3(1.0, 0.85, 0.50) * ndl3 * 0.36);',
     '  vec3 R = reflect(-V, N);',
     '  vec3 f0 = mix(vec3(0.045), baseLin * 1.15, metal);',
     '  float fres = pow(1.0 - max(dot(N, V), 0.0), 4.2);',
-    '  vec3 spec = sampleStudioEnv(R, rough) * mix(f0 + (1.0 - f0) * fres, baseLin * (0.85 + 0.45 * fres), metal * 0.82) * mix(0.35, 0.92, metal);',
+    '  vec3 spec = sampleAtelierEnv(R, rough) * mix(f0 + (1.0 - f0) * fres, baseLin * (0.85 + 0.45 * fres), metal * 0.82) * mix(0.28, 0.88, metal);',
     '  vec3 H1 = normalize(L1 + V);',
-    '  float hi = pow(max(dot(N, H1), 0.0), mix(20.0, 108.0, 1.0 - rough)) * mix(0.22, 0.82, max(metal, coat));',
-    '  vec3 hiTint = mix(vec3(1.0, 0.98, 0.92), normalize(baseLin + vec3(0.18)) * 1.25, metal * 0.72);',
+    '  float hi = pow(max(dot(N, H1), 0.0), mix(24.0, 128.0, 1.0 - rough)) * mix(0.22, 0.86, max(metal, coat));',
+    '  vec3 hiTint = mix(vec3(1.0, 0.98, 0.94), normalize(baseLin + vec3(0.18)) * 1.25, metal * 0.72);',
     '  vec3 col = pbrToneNeutral((diff + spec + hiTint * hi) * 1.04);',
     '  gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)), 1.0);',
     '}'
@@ -1057,7 +1320,7 @@
       var aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
       if (aniso) {
         var maxA = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
-        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxA));
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, maxA));
       }
     } else {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(fallbackRgba || [255, 255, 255, 255]));
@@ -1177,9 +1440,9 @@
     var gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
     if (!gl) return null;
     gl.getExtension('OES_element_index_uint');
-    gl.getExtension('OES_standard_derivatives');
+    var hasDerivatives = !!gl.getExtension('OES_standard_derivatives');
 
-    var progSkin = compileProgram(gl, VS_SKIN, FS_SKIN);
+    var progSkin = compileProgram(gl, VS_SKIN, buildFsSkinSource(hasDerivatives));
     var progProp = compileProgram(gl, VS_PROP, FS_PROP);
     var outfitPacks = buildOutfitGpuPacks(gl);
 
@@ -1189,14 +1452,18 @@
       aUv: gl.getAttribLocation(progSkin, 'aUv'),
       aJoints: gl.getAttribLocation(progSkin, 'aJoints'),
       aWeights: gl.getAttribLocation(progSkin, 'aWeights'),
+      aZone: gl.getAttribLocation(progSkin, 'aZone'),
       uViewProj: gl.getUniformLocation(progSkin, 'uViewProj'),
       uRootMat: gl.getUniformLocation(progSkin, 'uRootMat'),
       uJointRows: gl.getUniformLocation(progSkin, 'uJointRows[0]'),
       uAlbedo: gl.getUniformLocation(progSkin, 'uAlbedo'),
       uOrm: gl.getUniformLocation(progSkin, 'uOrm'),
+      uNormal: gl.getUniformLocation(progSkin, 'uNormal'),
       uCamPos: gl.getUniformLocation(progSkin, 'uCamPos'),
       uTint: gl.getUniformLocation(progSkin, 'uTint'),
-      uCoatBoost: gl.getUniformLocation(progSkin, 'uCoatBoost')
+      uCoatBoost: gl.getUniformLocation(progSkin, 'uCoatBoost'),
+      uPass: gl.getUniformLocation(progSkin, 'uPass'),
+      uClearMode: gl.getUniformLocation(progSkin, 'uClearMode')
     };
     var uProp = {
       aPos: gl.getAttribLocation(progProp, 'aPos'),
@@ -1272,14 +1539,21 @@
       var ub = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ub); gl.bufferData(gl.ARRAY_BUFFER, g.uv, gl.STATIC_DRAW);
       var jb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jb); gl.bufferData(gl.ARRAY_BUFFER, g.jnts, gl.STATIC_DRAW);
       var wb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, g.wgts, gl.STATIC_DRAW);
+      var zb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, zb); gl.bufferData(gl.ARRAY_BUFFER, g.zone, gl.STATIC_DRAW);
       var ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.indices, gl.STATIC_DRAW);
+      var ibBody = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibBody); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.bodyIndices, gl.STATIC_DRAW);
+      var ibWing = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibWing); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.wingIndices, gl.STATIC_DRAW);
 
       gpuMesh = {
-        pb: pb, nb: nb, ub: ub, jb: jb, wb: wb, ib: ib,
+        pb: pb, nb: nb, ub: ub, jb: jb, wb: wb, zb: zb, ib: ib, ibBody: ibBody, ibWing: ibWing,
         indexCount: g.indices.length,
+        bodyIndexCount: g.bodyIndices.length,
+        wingIndexCount: g.wingIndices.length,
         indexType: g.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+        partIndexType: g.bodyIndices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
         texAlbedo: makeGlTexture(gl, parsed.textures.albedo, [245, 210, 145, 255]),
-        texOrm: makeGlTexture(gl, parsed.textures.orm, [255, 215, 20, 255])
+        texOrm: makeGlTexture(gl, parsed.textures.orm, [255, 215, 20, 255]),
+        texNormal: makeGlTexture(gl, parsed.textures.normal, [128, 128, 255, 255])
       };
       return parsed;
     });
@@ -1488,42 +1762,104 @@
       // Outfit material tint
       var outfitMeta = OUTFIT_CATALOG.find(function (o) { return o.code === state.outfitCode; }) || OUTFIT_CATALOG[0];
 
-      // 8. Draw Skinned 69-Bone Character Mesh
-      gl.useProgram(progSkin);
-      gl.uniformMatrix4fv(uSkin.uViewProj, false, viewProjMat);
-      gl.uniformMatrix4fv(uSkin.uRootMat, false, rootMat);
-      gl.uniform4fv(uSkin.uJointRows, jointRowsBuf);
-      gl.uniform3fv(uSkin.uCamPos, camPos);
-      gl.uniform3fv(uSkin.uTint, outfitMeta.tint);
-      gl.uniform1f(uSkin.uCoatBoost, outfitMeta.coatBoost);
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, gpuMesh.texAlbedo);
-      gl.uniform1i(uSkin.uAlbedo, 0);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, gpuMesh.texOrm);
-      gl.uniform1i(uSkin.uOrm, 1);
-
-      gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.pb); gl.enableVertexAttribArray(uSkin.aPos); gl.vertexAttribPointer(uSkin.aPos, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.nb); gl.enableVertexAttribArray(uSkin.aNorm); gl.vertexAttribPointer(uSkin.aNorm, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.ub); gl.enableVertexAttribArray(uSkin.aUv); gl.vertexAttribPointer(uSkin.aUv, 2, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.jb); gl.enableVertexAttribArray(uSkin.aJoints); gl.vertexAttribPointer(uSkin.aJoints, 4, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.wb); gl.enableVertexAttribArray(uSkin.aWeights); gl.vertexAttribPointer(uSkin.aWeights, 4, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpuMesh.ib);
-      gl.drawElements(gl.TRIANGLES, gpuMesh.indexCount, gpuMesh.indexType, 0);
-
-      // 9. Draw Bone-Socketed 3D Outfit Pieces & Optional Pomodoro Study Book
+      // 8–9. T-659 (Q254–Q255 = A): 360° View-Aware 3-Pass Optical Draw Order
+      // Local +X is character front -> rootMat[2] >= 0 when facing camera within ±90°, < 0 when turned showing back!
+      var frontFacing = rootMat[2] >= 0;
       var activeProps = (outfitPacks[state.outfitCode] || []).slice();
       if (state.pomoActive && !state.grabbed && !state.walking && outfitPacks['__STUDY_BOOK__']) {
         activeProps = activeProps.concat(outfitPacks['__STUDY_BOOK__']);
       }
-      if (activeProps.length) {
+
+      function bindSkinProgram() {
+        gl.useProgram(progSkin);
+        gl.uniformMatrix4fv(uSkin.uViewProj, false, viewProjMat);
+        gl.uniformMatrix4fv(uSkin.uRootMat, false, rootMat);
+        gl.uniform4fv(uSkin.uJointRows, jointRowsBuf);
+        gl.uniform3fv(uSkin.uCamPos, camPos);
+        gl.uniform3fv(uSkin.uTint, outfitMeta.tint);
+        gl.uniform1f(uSkin.uCoatBoost, outfitMeta.coatBoost);
+        gl.uniform1f(uSkin.uClearMode, 0.0); // Option G1: 1:1 Proposal calibration
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, gpuMesh.texAlbedo);
+        gl.uniform1i(uSkin.uAlbedo, 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, gpuMesh.texOrm);
+        gl.uniform1i(uSkin.uOrm, 1);
+        if (uSkin.uNormal) {
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_2D, gpuMesh.texNormal);
+          gl.uniform1i(uSkin.uNormal, 2);
+        }
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.pb); gl.enableVertexAttribArray(uSkin.aPos); gl.vertexAttribPointer(uSkin.aPos, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.nb); gl.enableVertexAttribArray(uSkin.aNorm); gl.vertexAttribPointer(uSkin.aNorm, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.ub); gl.enableVertexAttribArray(uSkin.aUv); gl.vertexAttribPointer(uSkin.aUv, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.jb); gl.enableVertexAttribArray(uSkin.aJoints); gl.vertexAttribPointer(uSkin.aJoints, 4, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.wb); gl.enableVertexAttribArray(uSkin.aWeights); gl.vertexAttribPointer(uSkin.aWeights, 4, gl.FLOAT, false, 0, 0);
+        if (uSkin.aZone >= 0) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, gpuMesh.zb); gl.enableVertexAttribArray(uSkin.aZone); gl.vertexAttribPointer(uSkin.aZone, 4, gl.FLOAT, false, 0, 0);
+        }
+      }
+
+      function drawWingsPass() {
+        bindSkinProgram();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpuMesh.ibWing);
+        // Wing Front-Shell Depth Prepass: prevents back-wall & overlapping upper/lower wing-root triangles from self-blending!
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+        gl.colorMask(false, false, false, false);
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.BLEND);
+        gl.uniform1i(uSkin.uPass, 1);
+        gl.drawElements(gl.TRIANGLES, gpuMesh.wingIndexCount, gpuMesh.partIndexType, 0);
+
+        gl.colorMask(true, true, true, true);
+        gl.depthMask(false);
+        gl.depthFunc(gl.LEQUAL);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1i(uSkin.uPass, 3);
+        gl.drawElements(gl.TRIANGLES, gpuMesh.wingIndexCount, gpuMesh.partIndexType, 0);
+      }
+
+      function drawBodyPasses() {
+        bindSkinProgram();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpuMesh.ibBody);
+        // Pass 1: Front-Shell Depth Prepass (zero internal X-Ray joint overlap!)
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+        gl.colorMask(false, false, false, false);
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.BLEND);
+        gl.uniform1i(uSkin.uPass, 1);
+        gl.drawElements(gl.TRIANGLES, gpuMesh.bodyIndexCount, gpuMesh.partIndexType, 0);
+        // Pass 2: Continuous Multi-Material Body (Beer-Lambert Honey Glass + Solid Bisque Porcelain & 24K Satin Stripes)
+        gl.colorMask(true, true, true, true);
+        gl.depthMask(false);
+        gl.depthFunc(gl.LEQUAL);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1i(uSkin.uPass, 2);
+        gl.drawElements(gl.TRIANGLES, gpuMesh.bodyIndexCount, gpuMesh.partIndexType, 0);
+      }
+
+      function drawPropsPass() {
+        if (!activeProps.length) return;
+        gl.colorMask(true, true, true, true);
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
         gl.useProgram(progProp);
         gl.uniformMatrix4fv(uProp.uViewProj, false, viewProjMat);
         gl.uniform3fv(uProp.uCamPos, camPos);
         if (uSkin.aUv >= 0) gl.disableVertexAttribArray(uSkin.aUv);
         if (uSkin.aJoints >= 0) gl.disableVertexAttribArray(uSkin.aJoints);
         if (uSkin.aWeights >= 0) gl.disableVertexAttribArray(uSkin.aWeights);
+        if (uSkin.aZone >= 0) gl.disableVertexAttribArray(uSkin.aZone);
 
         for (var pi = 0; pi < activeProps.length; pi++) {
           var part = activeProps[pi];
@@ -1551,6 +1887,22 @@
           gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_SHORT, 0);
         }
       }
+
+      if (frontFacing) {
+        drawWingsPass();
+        drawBodyPasses();
+        drawPropsPass();
+      } else {
+        drawBodyPasses();
+        drawPropsPass();
+        drawWingsPass();
+      }
+
+      gl.colorMask(true, true, true, true);
+      gl.depthMask(true);
+      gl.depthFunc(gl.LESS);
+      gl.disable(gl.BLEND);
+      gl.disable(gl.CULL_FACE);
     }
 
     return {
@@ -1578,9 +1930,10 @@
         state.destroyed = true;
         try {
           if (gpuMesh) {
-            ['pb', 'nb', 'ub', 'jb', 'wb', 'ib'].forEach(function (k) { if (gpuMesh[k]) gl.deleteBuffer(gpuMesh[k]); });
+            ['pb', 'nb', 'ub', 'jb', 'wb', 'zb', 'ib', 'ibBody', 'ibWing'].forEach(function (k) { if (gpuMesh[k]) gl.deleteBuffer(gpuMesh[k]); });
             if (gpuMesh.texAlbedo) gl.deleteTexture(gpuMesh.texAlbedo);
             if (gpuMesh.texOrm) gl.deleteTexture(gpuMesh.texOrm);
+            if (gpuMesh.texNormal) gl.deleteTexture(gpuMesh.texNormal);
             gpuMesh = null;
           }
           Object.keys(outfitPacks || {}).forEach(function (ok) {
@@ -1941,7 +2294,7 @@
   }
 
   window.GobitaCompanion3D = {
-    version: '1.0.1-T658',
+    version: '1.2.1-T662',
     GLB_URL: GLB_URL,
     OUTFIT_CATALOG: OUTFIT_CATALOG,
     mountInSpace: mountInSpace,
