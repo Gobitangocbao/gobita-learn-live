@@ -22,6 +22,7 @@
 
   var GLB_URL = './materials/space-companion-3d/ong-pha-le-mini-69b.glb';
   var CACHE_NAME = 'gobita-companion-3d-v3';
+  var LUMI_CACHE_NAME = 'gobita-lumi-v6-3d-v2';
   var MAX_JOINTS = 70; // 70 * 3 = 210 vec4 uniforms (safe on all mobile & desktop WebGL 1.0 GPUs)
 
   var OUTFIT_CATALOG = [
@@ -82,6 +83,46 @@
       tint: [1.04, 1.01, 0.96], coatBoost: 0.18
     }
   ];
+
+  // T-663: PACK-08A Completed 69-Bone Watertight Lumi V6 3D Companions (Free Trial on #/shop & #/space)
+  var LUMI_CATALOG = [
+    {
+      code: 'ASTRAL-LUMI-03', slotIdx: 3, modelKind: 1,
+      glbUrl: './materials/space-companion-3d/lumi-v6-hb01-sylvan-69b.glb',
+      mode: 'free', pts: 0, soc: 0, vnd: '', rarity: 'UR+',
+      vi: 'Lumi V6 · Tiên Vương Cánh Pha Lê', en: 'Lumi V6 · Crystal-Wing Sylvan King',
+      dVi: 'Tiên vương Chibi Lumi V6 vương miện nguyệt quế vàng, mắt mơ màng & 4 cánh pha lê ngũ sắc vỗ sống động.',
+      dEn: 'Dreamy Chibi Lumi V6 Sylvan King with golden laurel tiara & 4 fluttering iridescent crystal wings.',
+      tint: [1.0, 1.0, 1.0], coatBoost: 0.08
+    },
+    {
+      code: 'ASTRAL-LUMI-04', slotIdx: 4, modelKind: 1,
+      glbUrl: './materials/space-companion-3d/lumi-v6-hb02-starlight-69b.glb',
+      mode: 'free', pts: 0, soc: 0, vnd: '', rarity: 'SSR+',
+      vi: 'Lumi V6 · Hoàng Tử Lụa Đêm Sao Băng', en: 'Lumi V6 · Midnight Starlight Prince',
+      dVi: 'Hoàng tử tinh không Lumi V6 sơ mi lụa đêm thêu sao vàng Gobita, tóc bạch kim khói & ánh mắt dịu mát.',
+      dEn: 'Astral Prince Lumi V6 in star-embroidered midnight silk shirt, platinum hair & dreamy ice-blue gaze.',
+      tint: [1.0, 1.0, 1.0], coatBoost: 0.06
+    },
+    {
+      code: 'ASTRAL-LUMI-05', slotIdx: 5, modelKind: 1,
+      glbUrl: './materials/space-companion-3d/lumi-v6-hb04-eclipse-69b.glb',
+      mode: 'free', pts: 0, soc: 0, vnd: '', rarity: 'UR+',
+      vi: 'Lumi V6 · Quốc Vương Nhật Thực Hắc Kim', en: 'Lumi V6 · Eclipse Obsidian Sovereign',
+      dVi: 'Quốc vương Lumi V6 đội vương miện nhật thực vàng 24K & áo choàng hắc kim đính ngọc lục giác Gobita.',
+      dEn: 'Sovereign Lumi V6 crowned in 24K eclipse gold with obsidian-gold royal mantle & Gobita hexagon jewel.',
+      tint: [1.0, 1.0, 1.0], coatBoost: 0.10
+    }
+  ];
+
+  function resolveCompanionSpec(code, overrideGlbUrl) {
+    var lumi = LUMI_CATALOG.find(function (o) { return o.code === code; });
+    if (lumi) {
+      return { code: lumi.code, glbUrl: overrideGlbUrl || lumi.glbUrl, modelKind: 1, meta: lumi };
+    }
+    var bee = OUTFIT_CATALOG.find(function (o) { return o.code === code; }) || OUTFIT_CATALOG[0];
+    return { code: bee.code, glbUrl: overrideGlbUrl || GLB_URL, modelKind: 0, meta: bee };
+  }
 
   // ── Minimal Fast Linear Algebra & Quaternion Library ──
   function mat4Identity() {
@@ -227,10 +268,11 @@
   var _glbBufProm = null;
   function fetchGlbBuffer(url) {
     if (_glbBufProm && url === GLB_URL) return _glbBufProm;
+    var bucketName = /lumi-v6-/i.test(String(url || '')) ? LUMI_CACHE_NAME : CACHE_NAME;
     var p = (async function () {
       if (typeof caches !== 'undefined') {
         try {
-          var cache = await caches.open(CACHE_NAME);
+          var cache = await caches.open(bucketName);
           var hit = await cache.match(url);
           if (hit && hit.ok) return await hit.arrayBuffer();
           var res = await fetch(url);
@@ -1025,6 +1067,7 @@
       'uniform vec3 uTint;',
       'uniform float uCoatBoost;',
       'uniform int uPass;',
+      'uniform int uModelKind;',
       'uniform float uClearMode;',
       'varying vec3 vWorldPos;',
       'varying vec3 vWorldNorm;',
@@ -1109,10 +1152,40 @@
       '    float baseCellA = mix(0.28, 0.18, uClearMode);',
       '    float reflW = clamp(0.24 * fresW + 0.38 * clamp(specW, 0.0, 1.0) + facetGlint * 0.20, 0.0, 0.60);',
       '    float cellAlpha = clamp(baseCellA + reflW, 0.16, 0.82);',
-      '    float wingRootFade = smoothstep(0.162, 0.222, abs(vLocalPos.z));',
+      '    float wingRootFade = uModelKind == 1 ? smoothstep(0.085, 0.145, abs(vLocalPos.z)) : smoothstep(0.162, 0.222, abs(vLocalPos.z));',
+      '    if (uModelKind == 1) {',
+      '      cellCol = mix(cellCol, srgb * 1.06 + irid * 0.20, 0.38);',
+      '      veinCol = mix(veinCol, srgb * 0.95 + vec3(0.32, 0.24, 0.10), 0.45);',
+      '      cellAlpha = clamp(cellAlpha + 0.12, 0.26, 0.86);',
+      '    }',
       '    float alpha = mix(cellAlpha, 0.95, vein) * wingRootFade;',
       '    vec3 outRgb = clamp(mix(cellCol, veinCol, vein), 0.0, 1.0);',
       '    gl_FragColor = vec4(outRgb * alpha, alpha);',
+      '    return;',
+      '  }',
+      '',
+      '  if (uModelKind == 1) {',
+      '    float roughL = clamp(orm.g, 0.14, 0.92);',
+      '    float metalL = clamp(orm.b, 0.0, 1.0);',
+      '    float aoL = mix(1.0, clamp(orm.r, 0.48, 1.0), 0.32);',
+      '    float isHeadL = smoothstep(0.455, 0.525, vLocalPos.y);',
+      '    float isFaceSkinL = isHeadL * (1.0 - smoothstep(0.755, 0.805, vLocalPos.y)) * smoothstep(0.015, 0.085, vLocalPos.x) * (1.0 - metalL);',
+      '    vec3 wbN = normalize(vBabyNorm);',
+      '    if (!gl_FrontFacing) wbN = -wbN;',
+      '    vec3 Nlumi = normalize(mix(N, wbN, isFaceSkinL * 0.78));',
+      '    float wrapKL = clamp((dot(Nlumi, Lkey) + 0.90) / 1.90, 0.0, 1.0);',
+      '    float wrapFL = clamp((dot(Nlumi, Lfill) + 0.85) / 1.85, 0.0, 1.0);',
+      '    float relBodyL = 0.84 + 0.28 * wrapKL + 0.06 * wrapFL;',
+      '    float relHeadL = 0.92 + 0.16 * wrapKL + 0.04 * wrapFL;',
+      '    float relL = mix(relBodyL, relHeadL, isHeadL);',
+      '    float ndvL = clamp(dot(Nlumi, V), 0.0, 1.0);',
+      '    float fresL = pow(1.0 - ndvL, 4.0);',
+      '    vec3 envL = sampleAtelierEnv(reflect(-V, Nlumi), mix(roughL, 0.18, metalL));',
+      '    vec3 goldSilkSpec = envL * (metalL * 0.32 + (1.0 - isFaceSkinL) * fresL * 0.06)',
+      '      + vec3(1.0, 0.96, 0.84) * pow(max(dot(Nlumi, Hkey), 0.0), mix(28.0, 140.0, metalL)) * (metalL * 0.40 + (1.0 - isHeadL) * (1.0 - roughL) * 0.05);',
+      '    float eyeGlintL = isFaceSkinL * (1.0 - smoothstep(0.40, 0.62, lum)) * pow(max(dot(Nlumi, Hkey), 0.0), 190.0) * 0.24;',
+      '    vec3 lumiRgb = clamp(srgb * relL * mix(1.0, aoL, 1.0 - isFaceSkinL) * uTint + goldSilkSpec + vec3(1.0, 0.99, 0.97) * eyeGlintL, 0.0, 1.0);',
+      '    gl_FragColor = vec4(lumiRgb, 1.0);',
       '    return;',
       '  }',
       '',
@@ -1399,13 +1472,43 @@
       'BEE-OUTFIT-05': 'Chef Bee stirred fresh warm honey to power up your focus!',
       'BEE-OUTFIT-06': 'Abracadabra! May every AI Prompt you craft hit 10/10!',
       'BEE-OUTFIT-07': 'Saturn halo charged! Let us blast past today’s challenge!',
-      'BEE-OUTFIT-08': 'Imperial Gobita Crown shining bright — Go Big, Take Action!'
+      'BEE-OUTFIT-08': 'Imperial Gobita Crown shining bright — Go Big, Take Action!',
+      'ASTRAL-LUMI-03': 'Crystal Sylvan wings unfurled — I am right beside your desk, ' + nm + '!',
+      'ASTRAL-LUMI-04': 'Midnight starlight silk ready — let us focus calmly together, ' + nm + '!',
+      'ASTRAL-LUMI-05': 'Eclipse Sovereign crown aglow — every AI challenge bows to your action!'
     };
+    outfitLinesVi['ASTRAL-LUMI-03'] = 'Tiên Vương Lumi mở cánh pha lê canh góc học sáng tạo cùng ' + nm + ' nè!';
+    outfitLinesVi['ASTRAL-LUMI-04'] = 'Ánh sao đêm dịu mát đã bật — mình ngồi học sâu cùng ' + nm + ' nhé!';
+    outfitLinesVi['ASTRAL-LUMI-05'] = 'Vương miện Nhật Thực Hắc Kim tỏa sáng — cùng ' + nm + ' chinh phục cột mốc mới!';
+    var isLumiHero = /^ASTRAL-LUMI-/.test(String(outfitCode || ''));
     if (ctxInfo && ctxInfo.justEquippedOutfit && outfitCode !== 'BEE-OUTFIT-01') {
       return en ? (outfitLinesEn[outfitCode] || 'Love this new outfit!') : (outfitLinesVi[outfitCode] || 'Bộ đồ mới xinh quá, cảm ơn bạn nha!');
     }
     if (ctxInfo && ctxInfo.pomoActive) {
       return en ? ('Staying super focused with you, ' + nm + '! Keep going!') : ('Mình đang mở sổ học chăm chú cùng ' + nm + ' nè, cố lên nha!');
+    }
+    if (isLumiHero) {
+      var lumiVi = {
+        greet_wave: 'Chào ' + nm + ', Lumi Tinh Không đã hạ cánh xuống góc học của bạn rồi!',
+        curious_tilt: 'Ánh sao mách nhỏ: viết rõ Mục tiêu + Bối cảnh là AI hiểu ý ' + nm + ' ngay từ lần đầu.',
+        double_heart: 'Gửi ' + nm + ' một vì sao may mắn! Mỗi bước thực hành nhỏ đều tỏa sáng.',
+        chat_explain: outfitLinesVi[outfitCode] || ('Bật Pomodoro 25 phút nhé, Lumi mở sách canh giờ cùng ' + nm + '!'),
+        happy_groove: 'Thả lỏng vai một nhịp cùng Lumi rồi mình bứt phá bài tiếp theo nha!',
+        shy_sway: 'Góc bàn học của ' + nm + ' ấm áp thật… cho Lumi đứng đây đồng hành nhé.',
+        proud_wings: outfitCode === 'ASTRAL-LUMI-03' ? 'Đôi cánh Tiên Vương pha lê đang đón nắng cho ' + nm + ' nè!' : 'Áo choàng Tinh Không sẵn sàng — Go Big, Take Action cùng ' + nm + '!',
+        cheer_jump: 'Xuất sắc lắm ' + nm + '! Cột mốc tiếp theo trên Hải Đồ đang chờ bạn mở khóa!'
+      };
+      var lumiEn = {
+        greet_wave: 'Hello ' + nm + ' — Astral Prince Lumi has landed right on your study desk!',
+        curious_tilt: 'Starlight tip: state your Goal + Context clearly and AI nails it on try one.',
+        double_heart: 'Sending a lucky star to you, ' + nm + '! Every small practice step shines.',
+        chat_explain: outfitLinesEn[outfitCode] || ('Start a 25m Pomodoro anytime — Lumi will guard your focus!'),
+        happy_groove: 'A calm starlight sway to refresh your mind before the next breakthrough!',
+        shy_sway: 'Your study corner feels so peaceful, ' + nm + '… glad I get to stay here with you.',
+        proud_wings: outfitCode === 'ASTRAL-LUMI-03' ? 'My crystal fairy wings are catching the light for you, ' + nm + '!' : 'Astral crest aglow — Go Big, Take Action together!',
+        cheer_jump: 'Brilliant focus, ' + nm + '! Your next milestone on the Odyssey map awaits!'
+      };
+      return en ? (lumiEn[modeId] || lumiEn.greet_wave) : (lumiVi[modeId] || lumiVi.greet_wave);
     }
     var greetTimeVi = hr < 11 ? 'Chào buổi sáng nắng ấm, ' + nm + '!' : (hr < 18 ? 'Buổi chiều tràn năng lượng nha ' + nm + '!' : 'Buổi tối thư giãn mà học sâu nha ' + nm + '!');
     var greetTimeEn = hr < 11 ? 'Good sunlit morning, ' + nm + '!' : (hr < 18 ? 'Happy productive afternoon, ' + nm + '!' : 'Cozy evening study time, ' + nm + '!');
@@ -1463,6 +1566,7 @@
       uTint: gl.getUniformLocation(progSkin, 'uTint'),
       uCoatBoost: gl.getUniformLocation(progSkin, 'uCoatBoost'),
       uPass: gl.getUniformLocation(progSkin, 'uPass'),
+      uModelKind: gl.getUniformLocation(progSkin, 'uModelKind'),
       uClearMode: gl.getUniformLocation(progSkin, 'uClearMode')
     };
     var uProp = {
@@ -1482,9 +1586,15 @@
     var tmpMat = new Float32Array(16), tmpMat2 = new Float32Array(16);
     var viewMat = new Float32Array(16), projMat = new Float32Array(16), viewProjMat = new Float32Array(16), rootMat = new Float32Array(16);
 
+    var initCode = (opts && opts.outfitCode) || 'BEE-OUTFIT-01';
+    var initSpec = resolveCompanionSpec(initCode, opts && opts.glbUrl);
+    var activeGlbUrl = '';
+    var loadSeq = 0;
+
     var state = {
       destroyed: false,
-      outfitCode: (opts && opts.outfitCode) || 'BEE-OUTFIT-01',
+      outfitCode: initCode,
+      loadedModelKind: initSpec.modelKind,
       yawOffset: 0,
       curClip: 'standing_relax',
       prevClip: 'standing_relax',
@@ -1518,45 +1628,69 @@
       state.blendAlpha = 0.0;
     }
 
-    var readyProm = loadParsedGlbAsset((opts && opts.glbUrl) || GLB_URL).then(function (parsed) {
-      if (state.destroyed) return null;
-      asset = parsed;
-      // Compute rest world matrices so 3D bone-socketed outfits bind via curWorld * inv(restWorld)
-      parsed.topoOrder.forEach(function (ni) {
-        var nd = parsed.nodes[ni];
-        mat4FromTRS(nd.localMat, nd.restT, nd.restQ, nd.restS);
-        if (nd.parent >= 0) mat4Mul(nd.worldMat, parsed.nodes[nd.parent].worldMat, nd.localMat);
-        else nd.worldMat.set(nd.localMat);
+    function deleteGpuMesh() {
+      if (!gpuMesh) return;
+      ['pb', 'nb', 'ub', 'jb', 'wb', 'zb', 'ib', 'ibBody', 'ibWing'].forEach(function (k) {
+        if (gpuMesh[k]) gl.deleteBuffer(gpuMesh[k]);
       });
-      ['mixamorig:Head', 'mixamorig:Spine2', 'mixamorig:RightHand'].forEach(function (bn) {
-        var nd = parsed.nodeByName[bn];
-        if (nd) invRestWorld[bn] = mat4Invert(new Float32Array(16), nd.worldMat);
+      if (gpuMesh.texAlbedo) gl.deleteTexture(gpuMesh.texAlbedo);
+      if (gpuMesh.texOrm) gl.deleteTexture(gpuMesh.texOrm);
+      if (gpuMesh.texNormal) gl.deleteTexture(gpuMesh.texNormal);
+      gpuMesh = null;
+    }
+
+    var readyProm = null;
+    function switchGlbModel(targetUrl, targetKind) {
+      if (targetUrl === activeGlbUrl && gpuMesh) {
+        state.loadedModelKind = targetKind;
+        return readyProm;
+      }
+      var mySeq = ++loadSeq;
+      readyProm = loadParsedGlbAsset(targetUrl).then(function (parsed) {
+        if (state.destroyed || mySeq !== loadSeq) return asset;
+        deleteGpuMesh();
+        asset = parsed;
+        invRestWorld = {};
+        parsed.topoOrder.forEach(function (ni) {
+          var nd = parsed.nodes[ni];
+          mat4FromTRS(nd.localMat, nd.restT, nd.restQ, nd.restS);
+          if (nd.parent >= 0) mat4Mul(nd.worldMat, parsed.nodes[nd.parent].worldMat, nd.localMat);
+          else nd.worldMat.set(nd.localMat);
+        });
+        ['mixamorig:Head', 'mixamorig:Spine2', 'mixamorig:RightHand'].forEach(function (bn) {
+          var nd = parsed.nodeByName[bn];
+          if (nd) invRestWorld[bn] = mat4Invert(new Float32Array(16), nd.worldMat);
+        });
+
+        var g = parsed.geom;
+        var pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, g.pos, gl.STATIC_DRAW);
+        var nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, g.norm, gl.STATIC_DRAW);
+        var ub = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ub); gl.bufferData(gl.ARRAY_BUFFER, g.uv, gl.STATIC_DRAW);
+        var jb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jb); gl.bufferData(gl.ARRAY_BUFFER, g.jnts, gl.STATIC_DRAW);
+        var wb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, g.wgts, gl.STATIC_DRAW);
+        var zb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, zb); gl.bufferData(gl.ARRAY_BUFFER, g.zone, gl.STATIC_DRAW);
+        var ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.indices, gl.STATIC_DRAW);
+        var ibBody = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibBody); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.bodyIndices, gl.STATIC_DRAW);
+        var ibWing = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibWing); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.wingIndices, gl.STATIC_DRAW);
+
+        gpuMesh = {
+          pb: pb, nb: nb, ub: ub, jb: jb, wb: wb, zb: zb, ib: ib, ibBody: ibBody, ibWing: ibWing,
+          indexCount: g.indices.length,
+          bodyIndexCount: g.bodyIndices.length,
+          wingIndexCount: g.wingIndices.length,
+          indexType: g.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+          partIndexType: g.bodyIndices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+          texAlbedo: makeGlTexture(gl, parsed.textures.albedo, [245, 210, 145, 255]),
+          texOrm: makeGlTexture(gl, parsed.textures.orm, [255, 215, 20, 255]),
+          texNormal: makeGlTexture(gl, parsed.textures.normal, [128, 128, 255, 255])
+        };
+        activeGlbUrl = targetUrl;
+        state.loadedModelKind = targetKind;
+        return parsed;
       });
-
-      var g = parsed.geom;
-      var pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, g.pos, gl.STATIC_DRAW);
-      var nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, g.norm, gl.STATIC_DRAW);
-      var ub = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ub); gl.bufferData(gl.ARRAY_BUFFER, g.uv, gl.STATIC_DRAW);
-      var jb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jb); gl.bufferData(gl.ARRAY_BUFFER, g.jnts, gl.STATIC_DRAW);
-      var wb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, g.wgts, gl.STATIC_DRAW);
-      var zb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, zb); gl.bufferData(gl.ARRAY_BUFFER, g.zone, gl.STATIC_DRAW);
-      var ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.indices, gl.STATIC_DRAW);
-      var ibBody = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibBody); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.bodyIndices, gl.STATIC_DRAW);
-      var ibWing = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibWing); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.wingIndices, gl.STATIC_DRAW);
-
-      gpuMesh = {
-        pb: pb, nb: nb, ub: ub, jb: jb, wb: wb, zb: zb, ib: ib, ibBody: ibBody, ibWing: ibWing,
-        indexCount: g.indices.length,
-        bodyIndexCount: g.bodyIndices.length,
-        wingIndexCount: g.wingIndices.length,
-        indexType: g.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
-        partIndexType: g.bodyIndices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
-        texAlbedo: makeGlTexture(gl, parsed.textures.albedo, [245, 210, 145, 255]),
-        texOrm: makeGlTexture(gl, parsed.textures.orm, [255, 215, 20, 255]),
-        texNormal: makeGlTexture(gl, parsed.textures.normal, [128, 128, 255, 255])
-      };
-      return parsed;
-    });
+      return readyProm;
+    }
+    switchGlbModel(initSpec.glbUrl, initSpec.modelKind);
 
     var sT1 = new Float32Array(3), sT2 = new Float32Array(3);
     var sQ1 = new Float32Array(4), sQ2 = new Float32Array(4), dQ = new Float32Array(4);
@@ -1630,14 +1764,16 @@
         applyClipToNodes(asset.clips[state.curClip], state.clipTime, 1.0);
       }
 
-      // 2. Chibi 2.3-Head Wide-Hood Arm Clearance Guard (0.0 mm hood clipping!)
-      var guardAmt = (state.curClip === 'victory_celebration' || state.curClip === 'greet_02') ? 0.44 : 0.32;
-      [['mixamorig:LeftShoulder', 0.55], ['mixamorig:RightShoulder', 0.55],
-       ['mixamorig:LeftArm', guardAmt], ['mixamorig:RightArm', guardAmt],
-       ['mixamorig:LeftForeArm', guardAmt * 0.42], ['mixamorig:RightForeArm', guardAmt * 0.42]].forEach(function (pair) {
-        var nd = asset.nodeByName[pair[0]];
-        if (nd) quatSlerp(nd.curQ, nd.curQ, nd.restQ, pair[1]);
-      });
+      // 2. Chibi 2.3-Head Wide-Hood Arm Clearance Guard (0.0 mm hood clipping on Ong Pha Lê; bypassed on Lumi V6 v3.0)
+      if (state.loadedModelKind === 0) {
+        var guardAmt = (state.curClip === 'victory_celebration' || state.curClip === 'greet_02') ? 0.44 : 0.32;
+        [['mixamorig:LeftShoulder', 0.55], ['mixamorig:RightShoulder', 0.55],
+         ['mixamorig:LeftArm', guardAmt], ['mixamorig:RightArm', guardAmt],
+         ['mixamorig:LeftForeArm', guardAmt * 0.42], ['mixamorig:RightForeArm', guardAmt * 0.42]].forEach(function (pair) {
+          var nd = asset.nodeByName[pair[0]];
+          if (nd) quatSlerp(nd.curQ, nd.curQ, nd.restQ, pair[1]);
+        });
+      }
 
       // 3. Smooth physics springs: Grab Lift, Velocity Pendulum, Landing Bounce, Gaze Tracking
       var targetLift = state.grabbed ? 1.0 : 0.0;
@@ -1664,7 +1800,49 @@
       var t = state.clock;
 
       // 4. Mid-Air Picked-Up Flailing ("quờ quạng tay chân giữa không trung") when grabbed!
-      if (state.grabLift > 0.02) {
+      if (state.loadedModelKind === 1) {
+        if (state.grabLift > 0.02) {
+          var gL = state.grabLift;
+          ['mixamorig:LeftArm', 'mixamorig:RightArm'].forEach(function (bn) {
+            var ndAL = asset.nodeByName[bn];
+            if (ndAL) quatSlerp(ndAL.curQ, ndAL.curQ, ndAL.restQ, 0.90 * gL);
+          });
+          // Anatomical v3.0 local axes (+rx = forward flex, +rz Left / -rz Right = abduct UP, Leg -rx = backward knee flex)
+          var waveL = (0.34 + Math.sin(t * 18.5) * 0.22) * gL;
+          var waveR = (-0.34 + Math.sin(t * 18.5 + 2.5) * 0.22) * gL;
+          var fwdL = (0.28 + Math.cos(t * 15.5) * 0.18) * gL;
+          var fwdR = (0.28 + Math.cos(t * 15.5 + 2.1) * 0.18) * gL;
+          mulBoneEuler('mixamorig:LeftArm', fwdL, 0, waveL);
+          mulBoneEuler('mixamorig:RightArm', fwdR, 0, waveR);
+          mulBoneEuler('mixamorig:LeftForeArm', (0.38 + Math.sin(t * 21.0) * 0.20) * gL, 0, 0);
+          mulBoneEuler('mixamorig:RightForeArm', (0.38 + Math.cos(t * 21.0) * 0.20) * gL, 0, 0);
+
+          var lumiKickL = Math.sin(t * 20.0) * 0.44 * gL;
+          var lumiKickR = Math.sin(t * 20.0 + Math.PI) * 0.44 * gL;
+          mulBoneEuler('mixamorig:LeftUpLeg', 0.20 * gL + lumiKickL, 0, 0.07 * gL);
+          mulBoneEuler('mixamorig:RightUpLeg', 0.20 * gL + lumiKickR, 0, -0.07 * gL);
+          mulBoneEuler('mixamorig:LeftLeg', -Math.max(0.08 * gL, (0.24 + Math.sin(t * 20.0 - 0.6) * 0.24) * gL), 0, 0);
+          mulBoneEuler('mixamorig:RightLeg', -Math.max(0.08 * gL, (0.24 + Math.sin(t * 20.0 + Math.PI - 0.6) * 0.24) * gL), 0, 0);
+          mulBoneEuler('mixamorig:Spine1', 0, Math.sin(t * 15.0) * 0.10 * gL, Math.cos(t * 12.0) * 0.07 * gL);
+          mulBoneEuler('mixamorig:Head', Math.sin(t * 11.0) * 0.06 * gL, Math.cos(t * 9.5) * 0.14 * gL, Math.sin(t * 8.5) * 0.09 * gL);
+        } else {
+          var lumiRoll = (state.talkMode && state.talkMode.headRoll) ? Math.sin(t * 3.2) * 0.06 + state.talkMode.headRoll * 0.65 : 0;
+          mulBoneEuler('mixamorig:Head', state.gazePitch * 0.60, state.gazeYaw * 0.72, lumiRoll);
+          mulBoneEuler('mixamorig:Neck', state.gazePitch * 0.30, state.gazeYaw * 0.24, 0);
+          if (state.talkMode && state.talkRemain > 0) {
+            if (state.talkMode.chatHand) {
+              mulBoneEuler('mixamorig:RightArm', 0.32 + Math.sin(t * 6.5) * 0.10, 0.08, -0.18);
+              mulBoneEuler('mixamorig:RightForeArm', 0.44 + Math.cos(t * 6.5) * 0.14, 0, 0.10 * Math.sin(t * 6.5));
+              mulBoneEuler('mixamorig:Head', Math.sin(t * 5.5) * 0.06, 0, 0);
+            } else if (state.talkMode.shySway) {
+              mulBoneEuler('mixamorig:Spine1', 0.04, Math.sin(t * 4.0) * 0.12, Math.sin(t * 4.0) * 0.05);
+              mulBoneEuler('mixamorig:Head', 0.08, Math.sin(t * 4.0) * 0.10, -0.10);
+            } else if (state.talkMode.proudChest) {
+              mulBoneEuler('mixamorig:Spine2', -0.09, Math.sin(t * 3.0) * 0.08, 0);
+            }
+          }
+        }
+      } else if (state.grabLift > 0.02) {
         var g = state.grabLift;
         // Lift arms UP out to wide startled mid-air pose first, then paddle & wave wildly!
         ['mixamorig:LeftArm', 'mixamorig:RightArm'].forEach(function (bn) {
@@ -1715,10 +1893,17 @@
       var wAmp = state.grabbed ? 0.44 : (state.pomoVictoryRemain > 0 ? 0.34 : (state.talkMode && state.talkRemain > 0 ? state.talkMode.wingAmp : (state.walking ? 0.20 : 0.09)));
       var flapUpper = Math.sin(t * wHz * Math.PI * 2 * 0.22) * wAmp;
       var flapLower = Math.sin(t * wHz * Math.PI * 2 * 0.22 - 0.65) * (wAmp * 0.82);
-      mulBoneEuler('GobitaWing_L', 0, -flapUpper, flapUpper * 0.25);
-      mulBoneEuler('GobitaWing_R', 0, flapUpper, -flapUpper * 0.25);
-      mulBoneEuler('GobitaWingSub_L', 0, -flapLower, flapLower * 0.18);
-      mulBoneEuler('GobitaWingSub_R', 0, flapLower, -flapLower * 0.18);
+      if (state.loadedModelKind === 1) {
+        mulBoneEuler('GobitaWing_L', flapUpper * 0.16, 0, -flapUpper);
+        mulBoneEuler('GobitaWing_R', flapUpper * 0.16, 0, flapUpper);
+        mulBoneEuler('GobitaWingSub_L', flapLower * 0.12, 0, -flapLower);
+        mulBoneEuler('GobitaWingSub_R', flapLower * 0.12, 0, flapLower);
+      } else {
+        mulBoneEuler('GobitaWing_L', 0, -flapUpper, flapUpper * 0.25);
+        mulBoneEuler('GobitaWing_R', 0, flapUpper, -flapUpper * 0.25);
+        mulBoneEuler('GobitaWingSub_L', 0, -flapLower, flapLower * 0.18);
+        mulBoneEuler('GobitaWingSub_R', 0, flapLower, -flapLower * 0.18);
+      }
 
       // 6. Compute Node World Matrices & 70x3 Joint Skinning Uniforms
       for (var ti = 0; ti < asset.topoOrder.length; ti++) {
@@ -1759,13 +1944,14 @@
       var rootQ = quatFromEulerXYZ([0, 0, 0, 1], state.pendPitch, totalYaw, state.pendRoll);
       mat4FromTRS(rootMat, [0, liftY, 0], rootQ, [1 + squash * 0.5, 1 - squash, 1 + squash * 0.5]);
 
-      // Outfit material tint
-      var outfitMeta = OUTFIT_CATALOG.find(function (o) { return o.code === state.outfitCode; }) || OUTFIT_CATALOG[0];
+      // Outfit / character material metadata
+      var outfitSpec = resolveCompanionSpec(state.outfitCode);
+      var outfitMeta = outfitSpec.meta;
 
-      // 8–9. T-659 (Q254–Q255 = A): 360° View-Aware 3-Pass Optical Draw Order
+      // 8–9. T-659 (Q254–Q255 = A) + T-663: 360° View-Aware 3-Pass Optical Draw Order
       // Local +X is character front -> rootMat[2] >= 0 when facing camera within ±90°, < 0 when turned showing back!
       var frontFacing = rootMat[2] >= 0;
-      var activeProps = (outfitPacks[state.outfitCode] || []).slice();
+      var activeProps = state.loadedModelKind === 0 ? (outfitPacks[state.outfitCode] || []).slice() : [];
       if (state.pomoActive && !state.grabbed && !state.walking && outfitPacks['__STUDY_BOOK__']) {
         activeProps = activeProps.concat(outfitPacks['__STUDY_BOOK__']);
       }
@@ -1778,6 +1964,7 @@
         gl.uniform3fv(uSkin.uCamPos, camPos);
         gl.uniform3fv(uSkin.uTint, outfitMeta.tint);
         gl.uniform1f(uSkin.uCoatBoost, outfitMeta.coatBoost);
+        if (uSkin.uModelKind != null) gl.uniform1i(uSkin.uModelKind, state.loadedModelKind || 0);
         gl.uniform1f(uSkin.uClearMode, 0.0); // Option G1: 1:1 Proposal calibration
 
         gl.activeTexture(gl.TEXTURE0);
@@ -1803,6 +1990,7 @@
       }
 
       function drawWingsPass() {
+        if (!gpuMesh || !gpuMesh.wingIndexCount) return;
         bindSkinProgram();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpuMesh.ibWing);
         // Wing Front-Shell Depth Prepass: prevents back-wall & overlapping upper/lower wing-root triangles from self-blending!
@@ -1906,10 +2094,15 @@
     }
 
     return {
-      ready: readyProm,
+      get ready() { return readyProm; },
       state: state,
       renderFrame: renderFrame,
-      setOutfit: function (code) { state.outfitCode = code || 'BEE-OUTFIT-01'; },
+      getActiveGlbUrl: function () { return activeGlbUrl; },
+      setOutfit: function (code) {
+        state.outfitCode = code || 'BEE-OUTFIT-01';
+        var sp = resolveCompanionSpec(state.outfitCode);
+        return switchGlbModel(sp.glbUrl, sp.modelKind);
+      },
       triggerTapTalk: function (ctxInfo) {
         state.talkIdx = (state.talkIdx + 1) % TALK_MODES.length;
         state.talkMode = TALK_MODES[state.talkIdx];
@@ -1929,13 +2122,7 @@
         if (state.destroyed) return;
         state.destroyed = true;
         try {
-          if (gpuMesh) {
-            ['pb', 'nb', 'ub', 'jb', 'wb', 'zb', 'ib', 'ibBody', 'ibWing'].forEach(function (k) { if (gpuMesh[k]) gl.deleteBuffer(gpuMesh[k]); });
-            if (gpuMesh.texAlbedo) gl.deleteTexture(gpuMesh.texAlbedo);
-            if (gpuMesh.texOrm) gl.deleteTexture(gpuMesh.texOrm);
-            if (gpuMesh.texNormal) gl.deleteTexture(gpuMesh.texNormal);
-            gpuMesh = null;
-          }
+          deleteGpuMesh();
           Object.keys(outfitPacks || {}).forEach(function (ok) {
             (outfitPacks[ok] || []).forEach(function (pt) {
               ['pb', 'nb', 'cb', 'mb', 'ib'].forEach(function (bk) { if (pt[bk]) gl.deleteBuffer(pt[bk]); });
@@ -2271,7 +2458,9 @@
     var w = o.width || 512, h = o.height || 512;
     var cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
-    var inst = createEngineInstance(cv, { outfitCode: outfitCode || 'BEE-OUTFIT-01', glbUrl: o.glbUrl || GLB_URL });
+    var code = outfitCode || 'BEE-OUTFIT-01';
+    var sp = resolveCompanionSpec(code, o.glbUrl);
+    var inst = createEngineInstance(cv, { outfitCode: code, glbUrl: sp.glbUrl });
     if (!inst) return '';
     await inst.ready;
     inst.state.yawOffset = typeof o.yawOffset === 'number' ? o.yawOffset : 0.24;
@@ -2295,8 +2484,12 @@
 
   window.GobitaCompanion3D = {
     version: '1.2.1-T662',
+    lumiSeriesVersion: '1.1.0-T664',
+    LUMI_CACHE_NAME: LUMI_CACHE_NAME,
     GLB_URL: GLB_URL,
     OUTFIT_CATALOG: OUTFIT_CATALOG,
+    LUMI_CATALOG: LUMI_CATALOG,
+    resolveCompanionSpec: resolveCompanionSpec,
     mountInSpace: mountInSpace,
     unmountLive: function () { if (_liveInst) { _liveInst.unmount(); _liveInst = null; } },
     getLiveInstance: function () { return _liveInst; },
