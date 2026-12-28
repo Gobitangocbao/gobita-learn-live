@@ -23,6 +23,7 @@
   var GLB_URL = './materials/space-companion-3d/ong-pha-le-mini-69b.glb';
   var CACHE_NAME = 'gobita-companion-3d-v3';
   var LUMI_CACHE_NAME = 'gobita-lumi-v6-3d-v2';
+  var LUMI_KINEMATICS_VERSION = '4.0-T665';
   var MAX_JOINTS = 70; // 70 * 3 = 210 vec4 uniforms (safe on all mobile & desktop WebGL 1.0 GPUs)
 
   var OUTFIT_CATALOG = [
@@ -268,16 +269,19 @@
   var _glbBufProm = null;
   function fetchGlbBuffer(url) {
     if (_glbBufProm && url === GLB_URL) return _glbBufProm;
-    var bucketName = /lumi-v6-/i.test(String(url || '')) ? LUMI_CACHE_NAME : CACHE_NAME;
+    var isLumiUrl = /lumi-v6-/i.test(String(url || ''));
+    var bucketName = isLumiUrl ? LUMI_CACHE_NAME : CACHE_NAME;
+    var cacheKey = isLumiUrl ? (url + '?kin=' + LUMI_KINEMATICS_VERSION) : url;
     var p = (async function () {
       if (typeof caches !== 'undefined') {
         try {
           var cache = await caches.open(bucketName);
-          var hit = await cache.match(url);
+          var hit = await cache.match(cacheKey);
           if (hit && hit.ok) return await hit.arrayBuffer();
+          if (isLumiUrl) { try { await cache.delete(url); } catch (e0) {} }
           var res = await fetch(url);
           if (res && res.ok) {
-            try { await cache.put(url, res.clone()); } catch (e) {}
+            try { await cache.put(cacheKey, res.clone()); } catch (e) {}
             return await res.arrayBuffer();
           }
         } catch (e) {}
@@ -365,6 +369,7 @@
         index: idx, name: n.name || ('node_' + idx),
         children: n.children || [], parent: -1,
         restT: t, restQ: q, restS: s,
+        restWorldQ: new Float32Array([0, 0, 0, 1]),
         curT: new Float32Array(t), curQ: new Float32Array(q), curS: new Float32Array(s),
         localMat: mat4Identity(), worldMat: mat4Identity(),
         mesh: n.mesh, skin: n.skin
@@ -518,6 +523,7 @@
         index: n.index, name: n.name,
         children: n.children, parent: n.parent,
         restT: n.restT, restQ: n.restQ, restS: n.restS,
+        restWorldQ: new Float32Array([0, 0, 0, 1]),
         curT: new Float32Array(n.restT), curQ: new Float32Array(n.restQ), curS: new Float32Array(n.restS),
         localMat: mat4Identity(), worldMat: mat4Identity(),
         mesh: n.mesh, skin: n.skin
@@ -1407,12 +1413,15 @@
   function sampleTrack(tr, time, outArr) {
     var times = tr.times, vals = tr.vals, n = times.length;
     var stride = tr.path === 'rotation' ? 4 : 3;
+    var isCubic = tr.interp === 'CUBICSPLINE';
+    var vStride = isCubic ? stride * 3 : stride;
+    var vOff = isCubic ? stride : 0;
     if (time <= times[0] || n === 1) {
-      for (var c = 0; c < stride; c++) outArr[c] = vals[c];
+      for (var c = 0; c < stride; c++) outArr[c] = vals[vOff + c];
       return outArr;
     }
     if (time >= times[n - 1]) {
-      var lastBase = (n - 1) * stride;
+      var lastBase = (n - 1) * vStride + vOff;
       for (var c2 = 0; c2 < stride; c2++) outArr[c2] = vals[lastBase + c2];
       return outArr;
     }
@@ -1422,13 +1431,13 @@
       if (times[mid] <= time) lo = mid; else hi = mid;
     }
     if (tr.interp === 'STEP') {
-      var sb = lo * stride;
+      var sb = lo * vStride + vOff;
       for (var cs = 0; cs < stride; cs++) outArr[cs] = vals[sb + cs];
       return outArr;
     }
     var t0 = times[lo], t1 = times[hi];
     var alpha = t1 > t0 ? (time - t0) / (t1 - t0) : 0;
-    var b0 = lo * stride, b1 = hi * stride;
+    var b0 = lo * vStride + vOff, b1 = hi * vStride + vOff;
     if (stride === 4) {
       quatSlerp(outArr,
         [vals[b0], vals[b0 + 1], vals[b0 + 2], vals[b0 + 3]],
@@ -1609,6 +1618,8 @@
       pendRoll: 0, pendPitch: 0, pendRollV: 0, pendPitchV: 0,
       landBounce: 0, landBounceV: 0,
       gazeYaw: 0, gazePitch: 0, targetGazeYaw: 0, targetGazePitch: 0,
+      smoothWalkYaw: 0,
+      talkEnv: 0,
       talkIdx: -1,
       talkMode: null,
       talkRemain: 0,
@@ -1654,8 +1665,13 @@
         parsed.topoOrder.forEach(function (ni) {
           var nd = parsed.nodes[ni];
           mat4FromTRS(nd.localMat, nd.restT, nd.restQ, nd.restS);
-          if (nd.parent >= 0) mat4Mul(nd.worldMat, parsed.nodes[nd.parent].worldMat, nd.localMat);
-          else nd.worldMat.set(nd.localMat);
+          if (nd.parent >= 0) {
+            mat4Mul(nd.worldMat, parsed.nodes[nd.parent].worldMat, nd.localMat);
+            quatMul(nd.restWorldQ, parsed.nodes[nd.parent].restWorldQ, nd.restQ);
+          } else {
+            nd.worldMat.set(nd.localMat);
+            nd.restWorldQ.set(nd.restQ);
+          }
         });
         ['mixamorig:Head', 'mixamorig:Spine2', 'mixamorig:RightHand'].forEach(function (bn) {
           var nd = parsed.nodeByName[bn];
@@ -1716,10 +1732,28 @@
       }
     }
 
+    var sQ3 = new Float32Array(4), invWQ = new Float32Array(4);
+
     function mulBoneEuler(bname, rx, ry, rz) {
       var nd = asset.nodeByName[bname];
       if (!nd) return;
       quatFromEulerXYZ(dQ, rx, ry, rz);
+      quatMul(sQ1, nd.curQ, dQ);
+      nd.curQ.set(sQ1);
+    }
+
+    // Character-space exact rotation conjugation (glTF char axes: +X Forward, +Y Up, +Z Right / -Z Left):
+    // Invariant to arbitrary bone roll or 180-deg UpLeg rest quaternions!
+    // - Hanging limbs (-Y): +rz swings FORWARD (+X), -rz bends BACKWARD (-X), +rx abducts LEFT (-Z), -rx abducts RIGHT (+Z)
+    // - Upright spine/head (+Y): -rz nods FORWARD (+X), +ry yaws LEFT, +rx tilts RIGHT (+Z)
+    function mulBoneCharEuler(bname, rxChar, ryChar, rzChar) {
+      var nd = asset.nodeByName[bname];
+      if (!nd) return;
+      quatFromEulerXYZ(dQ, rxChar, ryChar, rzChar);
+      var wq = nd.restWorldQ;
+      invWQ[0] = -wq[0]; invWQ[1] = -wq[1]; invWQ[2] = -wq[2]; invWQ[3] = wq[3];
+      quatMul(sQ3, invWQ, dQ);
+      quatMul(dQ, sQ3, wq);
       quatMul(sQ1, nd.curQ, dQ);
       nd.curQ.set(sQ1);
     }
@@ -1729,7 +1763,8 @@
       state.clock += dt;
       state.clipTime += dt;
       state.prevClipTime += dt;
-      if (state.blendAlpha < 1.0) state.blendAlpha = Math.min(1.0, state.blendAlpha + dt / 0.22);
+      var fadeDur = state.loadedModelKind === 1 ? 0.38 : 0.22;
+      if (state.blendAlpha < 1.0) state.blendAlpha = Math.min(1.0, state.blendAlpha + dt / fadeDur);
 
       // Desired base animation clip
       var targetClip = 'standing_relax';
@@ -1758,8 +1793,11 @@
         n0.curT.set(n0.restT); n0.curQ.set(n0.restQ); n0.curS.set(n0.restS);
       }
       if (state.blendAlpha < 1.0 && asset.clips[state.prevClip]) {
+        var effBlend = state.loadedModelKind === 1
+          ? (state.blendAlpha * state.blendAlpha * (3.0 - 2.0 * state.blendAlpha))
+          : state.blendAlpha;
         applyClipToNodes(asset.clips[state.prevClip], state.prevClipTime, 1.0);
-        applyClipToNodes(asset.clips[state.curClip], state.clipTime, state.blendAlpha);
+        applyClipToNodes(asset.clips[state.curClip], state.clipTime, effBlend);
       } else {
         applyClipToNodes(asset.clips[state.curClip], state.clipTime, 1.0);
       }
@@ -1799,46 +1837,65 @@
 
       var t = state.clock;
 
-      // 4. Mid-Air Picked-Up Flailing ("quờ quạng tay chân giữa không trung") when grabbed!
+      // 4. Mid-Air Picked-Up Flailing ("quờ quạng tay chân giữa không trung") & Living Human Micro-Kinematics!
       if (state.loadedModelKind === 1) {
+        var wantTalk = (!state.grabbed && state.talkMode && state.talkRemain > 0) ? 1.0 : 0.0;
+        state.talkEnv += (wantTalk - state.talkEnv) * Math.min(1, dt * 8.5);
+
         if (state.grabLift > 0.02) {
           var gL = state.grabLift;
-          ['mixamorig:LeftArm', 'mixamorig:RightArm'].forEach(function (bn) {
+          ['mixamorig:LeftArm', 'mixamorig:RightArm', 'mixamorig:LeftForeArm', 'mixamorig:RightForeArm',
+           'mixamorig:LeftUpLeg', 'mixamorig:RightUpLeg', 'mixamorig:LeftLeg', 'mixamorig:RightLeg'].forEach(function (bn) {
             var ndAL = asset.nodeByName[bn];
-            if (ndAL) quatSlerp(ndAL.curQ, ndAL.curQ, ndAL.restQ, 0.90 * gL);
+            if (ndAL) quatSlerp(ndAL.curQ, ndAL.curQ, ndAL.restQ, 0.85 * gL);
           });
-          // Anatomical v3.0 local axes (+rx = forward flex, +rz Left / -rz Right = abduct UP, Leg -rx = backward knee flex)
-          var waveL = (0.34 + Math.sin(t * 18.5) * 0.22) * gL;
-          var waveR = (-0.34 + Math.sin(t * 18.5 + 2.5) * 0.22) * gL;
-          var fwdL = (0.28 + Math.cos(t * 15.5) * 0.18) * gL;
-          var fwdR = (0.28 + Math.cos(t * 15.5 + 2.1) * 0.18) * gL;
-          mulBoneEuler('mixamorig:LeftArm', fwdL, 0, waveL);
-          mulBoneEuler('mixamorig:RightArm', fwdR, 0, waveR);
-          mulBoneEuler('mixamorig:LeftForeArm', (0.38 + Math.sin(t * 21.0) * 0.20) * gL, 0, 0);
-          mulBoneEuler('mixamorig:RightForeArm', (0.38 + Math.cos(t * 21.0) * 0.20) * gL, 0, 0);
+          // Exact character-space axes (+rx = Left outward, -rx = Right outward, +rz = swing limb forward, -rz = backward knee flex)
+          var abL = (0.36 + Math.sin(t * 15.5) * 0.22) * gL;
+          var abR = (-0.36 + Math.sin(t * 15.5 + 2.4) * 0.22) * gL;
+          var fwL = (0.28 + Math.cos(t * 13.2) * 0.20) * gL;
+          var fwR = (0.28 + Math.cos(t * 13.2 + 2.1) * 0.20) * gL;
+          mulBoneCharEuler('mixamorig:LeftArm', abL, 0, fwL);
+          mulBoneCharEuler('mixamorig:RightArm', abR, 0, fwR);
+          mulBoneCharEuler('mixamorig:LeftForeArm', 0.08 * gL, 0, (0.42 + Math.sin(t * 17.5 - 0.5) * 0.22) * gL);
+          mulBoneCharEuler('mixamorig:RightForeArm', -0.08 * gL, 0, (0.42 + Math.cos(t * 17.5 - 0.5) * 0.22) * gL);
 
-          var lumiKickL = Math.sin(t * 20.0) * 0.44 * gL;
-          var lumiKickR = Math.sin(t * 20.0 + Math.PI) * 0.44 * gL;
-          mulBoneEuler('mixamorig:LeftUpLeg', 0.20 * gL + lumiKickL, 0, 0.07 * gL);
-          mulBoneEuler('mixamorig:RightUpLeg', 0.20 * gL + lumiKickR, 0, -0.07 * gL);
-          mulBoneEuler('mixamorig:LeftLeg', -Math.max(0.08 * gL, (0.24 + Math.sin(t * 20.0 - 0.6) * 0.24) * gL), 0, 0);
-          mulBoneEuler('mixamorig:RightLeg', -Math.max(0.08 * gL, (0.24 + Math.sin(t * 20.0 + Math.PI - 0.6) * 0.24) * gL), 0, 0);
-          mulBoneEuler('mixamorig:Spine1', 0, Math.sin(t * 15.0) * 0.10 * gL, Math.cos(t * 12.0) * 0.07 * gL);
-          mulBoneEuler('mixamorig:Head', Math.sin(t * 11.0) * 0.06 * gL, Math.cos(t * 9.5) * 0.14 * gL, Math.sin(t * 8.5) * 0.09 * gL);
+          var lumiKickL = Math.sin(t * 16.5) * 0.42 * gL;
+          var lumiKickR = Math.sin(t * 16.5 + Math.PI) * 0.42 * gL;
+          mulBoneCharEuler('mixamorig:LeftUpLeg', 0.06 * gL, 0, 0.22 * gL + lumiKickL);
+          mulBoneCharEuler('mixamorig:RightUpLeg', -0.06 * gL, 0, 0.22 * gL + lumiKickR);
+          mulBoneCharEuler('mixamorig:LeftLeg', 0, 0, -Math.max(0.10 * gL, (0.32 + Math.sin(t * 16.5 - 0.65) * 0.26) * gL));
+          mulBoneCharEuler('mixamorig:RightLeg', 0, 0, -Math.max(0.10 * gL, (0.32 + Math.sin(t * 16.5 + Math.PI - 0.65) * 0.26) * gL));
+          mulBoneCharEuler('mixamorig:Spine1', Math.cos(t * 10.5) * 0.06 * gL, Math.sin(t * 12.0) * 0.09 * gL, -0.04 * gL);
+          mulBoneCharEuler('mixamorig:Head', Math.sin(t * 8.0) * 0.08 * gL, Math.cos(t * 9.0) * 0.12 * gL, -Math.sin(t * 10.0) * 0.05 * gL);
         } else {
-          var lumiRoll = (state.talkMode && state.talkMode.headRoll) ? Math.sin(t * 3.2) * 0.06 + state.talkMode.headRoll * 0.65 : 0;
-          mulBoneEuler('mixamorig:Head', state.gazePitch * 0.60, state.gazeYaw * 0.72, lumiRoll);
-          mulBoneEuler('mixamorig:Neck', state.gazePitch * 0.30, state.gazeYaw * 0.24, 0);
-          if (state.talkMode && state.talkRemain > 0) {
+          // 4-Vertebra Distributed Human Gaze Tracking + Traveling Respiratory Micro-Wave (0.32 Hz natural human breath)
+          var br0 = Math.sin(t * 2.02);
+          var br1 = Math.sin(t * 2.02 - 0.48);
+          var br2 = Math.sin(t * 2.02 - 0.96);
+          var br3 = Math.sin(t * 2.02 - 1.42);
+          mulBoneCharEuler('mixamorig:Spine', 0, state.gazeYaw * 0.08, br0 * 0.012);
+          mulBoneCharEuler('mixamorig:Spine1', 0, state.gazeYaw * 0.12, br1 * 0.016 - state.gazePitch * 0.08);
+          mulBoneCharEuler('mixamorig:Spine2', 0, state.gazeYaw * 0.16, br2 * 0.020 - state.gazePitch * 0.12);
+          mulBoneCharEuler('mixamorig:LeftShoulder', Math.max(0, br2) * 0.018, 0, 0);
+          mulBoneCharEuler('mixamorig:RightShoulder', -Math.max(0, br2) * 0.018, 0, 0);
+          mulBoneCharEuler('mixamorig:Neck', 0, state.gazeYaw * 0.24, -state.gazePitch * 0.22 + br3 * 0.010);
+          var lumiRoll = (state.talkMode && state.talkMode.headRoll)
+            ? (Math.sin(t * 2.8) * 0.05 + state.talkMode.headRoll * 0.55) * state.talkEnv
+            : Math.sin(t * 1.15) * 0.018;
+          mulBoneCharEuler('mixamorig:Head', lumiRoll, state.gazeYaw * 0.44, -state.gazePitch * 0.42 - br3 * 0.014);
+
+          if (state.talkEnv > 0.01 && state.talkMode) {
+            var te = state.talkEnv;
             if (state.talkMode.chatHand) {
-              mulBoneEuler('mixamorig:RightArm', 0.32 + Math.sin(t * 6.5) * 0.10, 0.08, -0.18);
-              mulBoneEuler('mixamorig:RightForeArm', 0.44 + Math.cos(t * 6.5) * 0.14, 0, 0.10 * Math.sin(t * 6.5));
-              mulBoneEuler('mixamorig:Head', Math.sin(t * 5.5) * 0.06, 0, 0);
+              mulBoneCharEuler('mixamorig:RightArm', -0.10 * te, 0, (0.34 + Math.sin(t * 5.4) * 0.09) * te);
+              mulBoneCharEuler('mixamorig:RightForeArm', 0.14 * te, 0, (0.48 + Math.sin(t * 5.4 - 0.55) * 0.13) * te);
+              mulBoneCharEuler('mixamorig:RightHand', (0.08 * Math.sin(t * 5.4 - 1.0)) * te, 0, 0.10 * te);
+              mulBoneCharEuler('mixamorig:Head', 0, 0, -Math.sin(t * 4.6) * 0.045 * te);
             } else if (state.talkMode.shySway) {
-              mulBoneEuler('mixamorig:Spine1', 0.04, Math.sin(t * 4.0) * 0.12, Math.sin(t * 4.0) * 0.05);
-              mulBoneEuler('mixamorig:Head', 0.08, Math.sin(t * 4.0) * 0.10, -0.10);
+              mulBoneCharEuler('mixamorig:Spine1', Math.sin(t * 3.2) * 0.045 * te, Math.sin(t * 3.2 - 0.3) * 0.10 * te, -0.03 * te);
+              mulBoneCharEuler('mixamorig:Head', -0.09 * te, Math.sin(t * 3.2 - 0.6) * 0.08 * te, -0.06 * te);
             } else if (state.talkMode.proudChest) {
-              mulBoneEuler('mixamorig:Spine2', -0.09, Math.sin(t * 3.0) * 0.08, 0);
+              mulBoneCharEuler('mixamorig:Spine2', 0, Math.sin(t * 2.6) * 0.06 * te, 0.075 * te);
             }
           }
         }
@@ -1936,8 +1993,14 @@
       mat4LookAt(viewMat, camPos, [0, 0.52, 0], [0, 1, 0]);
       mat4Mul(viewProjMat, projMat, viewMat);
 
-      var walkYaw = state.walking ? (state.walkDirX >= 0 ? 0.48 : -0.48) : 0;
-      var idleSway = (!state.grabbed && !state.walking) ? Math.sin(t * 1.1) * 0.06 : 0;
+      var rawWalkYaw = state.walking ? (state.walkDirX >= 0 ? 0.48 : -0.48) : 0;
+      if (state.loadedModelKind === 1) {
+        state.smoothWalkYaw += (rawWalkYaw - state.smoothWalkYaw) * Math.min(1, dt * 8.0);
+      } else {
+        state.smoothWalkYaw = rawWalkYaw;
+      }
+      var walkYaw = state.smoothWalkYaw;
+      var idleSway = (!state.grabbed && !state.walking) ? Math.sin(t * 1.1) * (state.loadedModelKind === 1 ? 0.045 : 0.06) : 0;
       var totalYaw = -Math.PI * 0.5 + state.yawOffset + walkYaw + idleSway;
       var liftY = state.grabLift * 0.075 + state.landBounce;
       var squash = Math.max(-0.08, Math.min(0.08, -state.landBounce * 1.4));
@@ -2485,6 +2548,7 @@
   window.GobitaCompanion3D = {
     version: '1.2.1-T662',
     lumiSeriesVersion: '1.1.0-T664',
+    lumiKinematicsVersion: LUMI_KINEMATICS_VERSION,
     LUMI_CACHE_NAME: LUMI_CACHE_NAME,
     GLB_URL: GLB_URL,
     OUTFIT_CATALOG: OUTFIT_CATALOG,
